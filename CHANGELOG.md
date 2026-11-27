@@ -1,5 +1,14 @@
 # Changelog
 
+## V8.2
+- Add component-family identity rules, scoped to matching manufacturer, vehicle compatibility, technical configuration and pack evidence.
+- Correct whole-word set detection and distinguish explicit alloy, lens, pump, fan, mounting and dimensional evidence; retain uncertain brands and target-only versions for review.
+- Separate manufacturer-local numbers from standardized belt/bearing dimensions.
+- Expose other-brand and related-version evidence independently of exact-match status; aggregate comparable observed seller offers, separating technical signatures and pack evidence.
+- Improve unrelated-component recognition and bounded absence leads.
+- Combine read-only replay of prior sources with a fixed number of new URLs (`--add-new`), preserving request audit and resume.
+- Add regression tests for family signatures, incompatible variants, missing details in mixed replay and alternative reports.
+
 ## V8.1
 - Scope part-number comparison to independently matched manufacturer brands; separate technical specifications from codes.
 - Improve explicit model codes, single-component evidence, localized negative fitment and configuration checks.

@@ -12,14 +12,14 @@ TYPES={
  'spark_plug':['شمع موتور','شمع خودرو','شمع'], 'spark_wire':['وایر شمع','وایر موتور','وایر'],
  'fan_motor':['موتور فن','موتور پروانه فن'],'fan_blade':['پروانه فن','پروانه خنک کننده'],'fan_assembly':['مجموعه فن','فن کامل','فن رادیاتور'],
  'injector_clip':['خار سوزن انژکتور','خار فلزی قفل سوزن انژکتور','خار فلزی سوزن انژکتور','خار انژکتور'],'injector':['سوزن انژکتور','انژکتور'],
- 'fuel_pump_motor':['مغزی پمپ بنزین','موتور پمپ بنزین'],'fuel_pump':['پمپ بنزین','پمپ سوخت'],'fuel_cap':['درب باک','درپوش باک'],'fuel_tank_bolt':['پیچ باک','پیچ مخزن سوخت'],
+ 'fuel_pump_motor':['مغزی پمپ بنزین','موتور پمپ بنزین'],'fuel_pump':['پمپ بنزین','پمپ سوخت'],'fuel_cap':['درب باک','درپوش باک','در باک'],'fuel_door_handle':['دستگیره درب باک','دستگیره در باک'],'wire_terminal':['وایرشو','سرسیم'],'fuel_tank_bolt':['پیچ باک','پیچ مخزن سوخت'],
  'stepper':['استپر موتور','استپر دریچه گاز','استپر'],'map_sensor':['سنسور مپ','سنسور فشار منیفولد'],
  'roller_bearing':['رولبرینگ'],'ball_bearing':['بلبرینگ'],'gearbox_guide':['قیفی گیربکس','قیفی بلبرینگ کلاچ','قیفی کلاچ'],
- 'stabilizer_link':['سیبک تعادل','سیبک میل موجگیر','میل موجگیر'],'steering_joint':['سیبک فرمان','سیبک مفصل فرمان'],'ball_joint':['سیبک طبق','سیبک زیر کمک'],
+ 'stabilizer_link':['سیبک تعادل','سیبک میل موجگیر','میل موجگیر'],'steering_joint':['سیبک فرمان','سیبک چپقی فرمان','سیبک مفصل فرمان'],'ball_joint':['سیبک طبق','سیبک زیر کمک'],
  'fog_light':['چراغ مه شکن','مه شکن','چراغ مهشکن'],'headlight':['چراغ جلو','چراغ اصلی جلو'],'taillight':['چراغ عقب','چراغ خطر عقب'],
  'belt':['تسمه دینام و کولر','تسمه دینام','تسمه کمپرسور کولر','تسمه کولر','تسمه'],'timing_belt':['تسمه تایم','تسمه تایمینگ'],
  'window_motor':['موتور شیشه بالابر','موتور شیشه بالا بر'],'window_regulator':['شیشه بالابر','شیشه بالا بر','مکانیزم شیشه بالابر'],
- 'throttle_cable':['کابل گاز','کابل سیم گاز','سیم گاز'],'clutch_cable':['کابل کلاچ','سیم کلاچ'],'bearing_set':['ست یاتاقانهای','ست یاتاقان ها','ست یاتاقان','یاتاقان ثابت','یاتاقان متحرک','یاتاقان'],
+ 'throttle_cable':['کابل گاز','کابل سیم گاز','سیم گاز'],'clutch_cable':['کابل کلاچ','سیم کلاچ'],'bump_stop':['ضربه گیر قارچی','ضربه گیر ستاره ای','ضربه گیر کمک فنر','ضربه گیر'], 'bearing_set':['ست یاتاقانهای','ست یاتاقان ها','ست یاتاقان','یاتاقان ثابت','یاتاقان متحرک','یاتاقان'],
  'engine_mount':['دسته موتور'],'head_gasket':['واشر سرسیلندر','واشر سر سیلندر'],'brake_disc':['دیسک ترمز','دیسک چرخ'],
  'brake_pad':['لنت ترمز','لنت'],'brake_shoe':['لنت کفشکی','کفشک ترمز'],'speed_sensor':['سنسور سرعت','سنسور کیلومتر'],
  'oil_filter':['فیلتر روغن'],'air_filter':['فیلتر هوا'],'fuel_filter':['فیلتر بنزین'],'cabin_filter':['فیلتر کابین'],
@@ -56,7 +56,7 @@ def dk_specs(p):
 def vals(spec,names):
     out=[]
     for k,v in spec.items():
-        if norm(k) in names:out.extend(str(x) for x in (v if isinstance(v,list) else [v]) if x is not None)
+        if norm(k) in {norm(x) for x in names}:out.extend(str(x) for x in (v if isinstance(v,list) else [v]) if x is not None)
     return out
 
 def brand_status(db,n,p):
@@ -69,6 +69,11 @@ def brand_status(db,n,p):
     if not source or n.get('brand_conflict') or not name or key(name) in generic:return 'unknown',name
     # Explicit bilingual names may be supplied by either catalog.
     source_keys={key(source)}
+    # Full/short catalog names only; generic 'کابل خودرو' is not a manufacturer alias.
+    catalog_names=[{'مدرن','گروه پژوهش صنعت مدرن'}, {'یاتاقان بوش ایران','یاتاقان بوش ایران (IBBC)','IBBC'}]
+    for names in catalog_names:
+        group={key(x) for x in names}
+        if source_keys & group and group & keys(b):return 'same',name
     m=re.fullmatch(r'(.+?)\s*\(([A-Za-z][A-Za-z0-9 -]{1,30})\)\s*',str(source))
     if m:source_keys.update(key(x) for x in m.groups())
     if source_keys & keys(b):return 'same',name
@@ -163,8 +168,10 @@ def vehicle_status(db,n,p,spec):
                 if re.search(r'مناسب|سازگار|قابل نصب|قابل استفاده',clause):
                     ids=vehicle_ids(db,[clause]);(negative if re.search(NEG,norm(clause)) else positive).update(ids)
         return positive,negative
-    a,an=evidence(re.split(r'\s+برند\s+',str(n.get('title') or ''))[0],[n.get('vehicle_model'),n.get('compatibility'),*vals(ns,fields)],[n.get('short_description'),n.get('description')])
-    b,bn=evidence(p.get('title_fa'),vals(spec,fields),[nested(p,'review','description')])
+    model=str(n.get('vehicle_model') or '')
+    if re.fullmatch(r'(206|207|405)',norm(model)) and 'پژو' in norm(n.get('vehicle_brand')):model='پژو '+model
+    a,an=evidence(re.split(r'\s+برند\s+',str(n.get('title') or ''))[0],[model,n.get('compatibility'),*vals(ns,fields)],[n.get('short_description'),n.get('description')])
+    b,bn=evidence(p.get('title_fa'),vals(spec,fields),[nested(p,'review','description'),*vals(spec,{'سایر توضیحات'})])
     if (a&bn) or (b&an):return 'incompatible',sorted(a),sorted(b)
     # Generic Pride vs a named Pride variant is a family-level compatibility clue,
     # not proof that two different specific trims are interchangeable.
@@ -177,7 +184,10 @@ def vehicle_status(db,n,p,spec):
                 if 'پراید' in f or 'pride' in e:out.add('generic' if f=='پراید' or e=='pride' else 'specific')
         return out
     pa,pb=pride(a),pride(b)
-    return ('compatible' if a&b or (pa and pb and ('generic' in pa or 'generic' in pb)) else 'unknown'),sorted(a),sorted(b)
+    if a&b or (pa and pb and ('generic' in pa or 'generic' in pb)):
+        return 'compatible',sorted(a),sorted(b)
+    # No overlap alone is not proof of incompatibility: retain as review, not exact.
+    return ('disjoint' if a and b else 'unknown'),sorted(a),sorted(b)
 
 QUALIFIERS={
  'side':('چپ','راست'), 'position':('جلو','عقب'), 'version':('طرح قدیم','طرح جدید'),
@@ -198,35 +208,99 @@ def qualifiers(n,p,spec):
 # Assumptions about single components are for identity only, NEVER purchase price basis.
 SINGLE_TYPES={'fan_motor','fan_blade','fan_assembly','fuel_pump','fuel_pump_motor','fuel_cap','fuel_tank_bolt','stepper','gearbox_guide','stabilizer_link','steering_joint','ball_joint','window_motor','window_regulator','throttle_cable','clutch_cable','engine_mount','headlight','taillight','fog_light','radiator','thermostat','water_pump','alternator','starter','coil','oxygen_sensor','oil_filter','air_filter','fuel_filter','cabin_filter'}
 def single_allowed(t,typ):
-    return typ in SINGLE_TYPES and not re.search(r'بسته|جفت|ست |کیت|مجموعه چند',norm(t))
-def distinctive(n,p,spec):
-    a=norm(n.get('title'));b=norm(p.get('title_fa') or '')+' '+norm(' '.join(vals(spec,{'محل نصب','نوع موتور','نوع گیربکس','نوع پایه','ویژگی های شمع خودرو','مدل خودرو','توضیحات مدل خودرو','مدل','نوع','تعداد شیار','سایز'})))
-    # Compare functional properties independently of manufacturer code namespace.
-    def props(t):
-        out={}
-        for field,items in QUALIFIERS.items():
-            matches={x for x in items if contains(t,x)}
-            if field=='degree':matches={ {'صفر درجه':'0 درجه','هفت درجه':'7 درجه'}.get(x,x) for x in matches}
-            if matches:out[field]=matches
+    return typ in SINGLE_TYPES and not re.search(r'(?<!\w)(?:بسته|جفت|ست|کیت|مجموعه چند)(?!\w)',norm(t))
+# Compare technical characteristics, not seller codes or words in generic marketing copy.
+TECH_FIELDS={'محل نصب','جهت نصب','نوع موتور','نوع گیربکس','نوع پایه','ویژگی های شمع خودرو','مدل خودرو','توضیحات مدل خودرو','مدل','نوع','تعداد شیار','سایز','طول','ابعاد','آلیاژ جرقه زن','نوع چراغ خودرو','ویژگی های کابل','نوع شیشه بالابر','نوع اتصال','نوع موتور فن و تهویه','سایز یاتاقان','نوع یاتاقان','نوع رگلاتور','تعداد دور','تعداد سیم','توان','طول کابل','ضخامت','نوع چراغ','نوع لنز'}
+def technical_props(title,spec,part):
+    t=norm(str(title or '')+' '+' '.join(vals(spec,TECH_FIELDS)))
+    out={}
+    for field,items in QUALIFIERS.items():
+        matches={x for x in items if contains(t,x)}
+        if field=='degree':matches={{'صفر درجه':'0 درجه','هفت درجه':'7 درجه'}.get(x,x) for x in matches}
+        if matches:out[field]=matches
+    # Gearbox / engine in a long fitment list can have multiple values. Never infer a unique version.
+    if part=='fan_motor':
+        speed={label for label,pat in [('one',r'(?<!\w)(?:یک|1|تک) دور(?!\w)'),('two',r'(?<!\w)(?:دو|2) دور(?!\w)')] if re.search(pat,t)}
+        if speed:out['fan_speed']=speed
+    if part=='fuel_pump':
+        head={x for x in ('سر بزرگ','سر کوچک') if contains(t,x) or contains(t,x.replace(' ',''))}
+        if head:out['pump_head']=head
+        regulator={x for x in ('با رگلاتور','بدون رگلاتور') if contains(t,x)}
+        if regulator:out['pump_regulator']=regulator
+    if part in {'throttle_cable','clutch_cable','head_gasket'}:
+        raw=str(title or '')+' '+' '.join(vals(spec,{'طول','طول کابل','ضخامت','ابعاد'}))
+        raw=raw.translate(DIG).lower()
+        for m in re.finditer(r'(?<![\d.])(\d+(?:[.٫]\d+)?)\s*(mm|cm|میلی\s*متر|سانتی\s*متر)(?!\w)',raw):
+            value=float(m[1].replace('٫','.'))*(10 if m[2]=='cm' or 'سانتی' in m[2] else 1)
+            out.setdefault('thickness_mm' if part=='head_gasket' else 'length_mm',set()).add(str(value))
+    if part in {'headlight','taillight','fog_light'}:
+        lens={x for x in ('شیشه ایرانی','شیشه خارجی','طلق','لنز پلاستیکی','لنز شیشه ای') if contains(t,x)}
+        origin={x for x in lens if x in ('شیشه ایرانی','شیشه خارجی')}
+        if origin:out['lens_origin']=origin
+        if lens & {'شیشه ایرانی','شیشه خارجی','لنز شیشه ای'}:out['lens_material']={'glass'}
+        elif lens & {'طلق','لنز پلاستیکی'}:out['lens_material']={'plastic'}
+    if part in {'window_regulator','window_motor'}:
+        drive={x for x in ('برقی','دستی') if contains(t,x)}
+        if drive:out['window_drive']=drive
+    if part=='engine_mount':
         m=re.search(r'\bشماره\s+(یک|دو|سه|چهار|[1-4])\b',t)
         if m:out['mount_number']={{'یک':'1','دو':'2','سه':'3','چهار':'4'}.get(m[1],m[1])}
-        m=re.search(r'\b([345678])pk\s*(\d{3,5})\b',t)
+    if part in {'belt','timing_belt'}:
+        m=re.search(r'\b([345678])\s*pk\s*(\d{3,5})\b',t)
         if m:out['belt_size']={m[1]+'PK'+m[2]}
-        if 'یاتاقان' in t:
-            kinds={x for x in ('ثابت','متحرک') if contains(t,x)}
-            if kinds:out['bearing_kind']=kinds
-        if 'شفت' in t:
-            if re.search(r'شفت\s+(?:دوم|ثانویه)',t):out['shaft']={'second'}
-            elif re.search(r'شفت\s+(?:اول|اولیه)',t):out['shaft']={'first'}
-        return out
-    aa,bb=props(a),props(b)
-    conflict=[k for k in aa.keys()&bb.keys() if not aa[k]&bb[k] or (k=='bearing_kind' and aa[k]!=bb[k])]
+    if part in {'roller_bearing','ball_bearing'}:
+        # Standard bearing size designation, not manufacturer-local MPN.
+        z={x for x in re.findall(r'(?<!\d)(?:(?:302|303|313|320|322|323|329|330|331|332)[0-9]{2}|6[0234][0-9]{2})(?!\d)',t)}
+        if z:out['bearing_standard']=z
+    if part=='bearing_set':
+        # Structured additional technical description can identify set composition.
+        t+=' '+norm(' '.join(vals(spec,{'سایر توضیحات'})))
+        kinds={x for x in ('ثابت','متحرک') if contains(t,x)}
+        if kinds:out['bearing_kind']=kinds
+        if contains(t,'std') or contains(t,'استاندارد'):out['bearing_size']={'STD'}
+        m=re.search(r'(?<!\d)(0[.,](?:25|50|75)|1[.,]00)(?!\d)',str(title or '')+' '+' '.join(vals(spec,{'سایز','سایز یاتاقان'})))
+        if m:out['bearing_size']={m[1].replace(',','.')}
+    if part=='spark_plug':
+        alloy=set()
+        for v in vals(spec,{'آلیاژ جرقه زن'}):
+            v=norm(v)
+            if v:alloy.add(v)
+        # 'تک پلاتین' often means single ground electrode, not necessarily platinum alloy.
+        if re.search(r'(?:آلیاژ|جنس) (?:الکترود|جرقه زن) پلاتین',t):alloy.add('پلاتین')
+        if contains(t,'ایریدیوم'):alloy.add('ایریدیوم')
+        if alloy:out['spark_alloy']=alloy
+    if 'شفت' in t:
+        if re.search(r'شفت\s+(?:دوم|ثانویه)',t):out['shaft']={'second'}
+        elif re.search(r'شفت\s+(?:اول|اولیه)',t):out['shaft']={'first'}
+    return out
+
+def distinctive(n,p,spec):
+    a=typ(n.get('title'));b=typ(p.get('title_fa'))
+    aa=technical_props(n.get('title'),specs_dict(n.get('specifications')),a)
+    bb=technical_props(p.get('title_fa'),spec,b)
+    conflict=[k for k in aa.keys()&bb.keys() if not aa[k]&bb[k] or (k in {'bearing_kind','spark_alloy'} and aa[k]!=bb[k])]
     missing=[k for k in aa if k not in bb or not aa[k]<=bb[k]]
     shared=[k for k in aa.keys()&bb.keys() if aa[k]==bb[k]]
-    return sorted(conflict),sorted(missing),sorted(shared)
+    # Explicit target-only discriminators cannot silently resolve a code-less source.
+    target_only=[k for k in bb if k not in aa and k in {'side','version','engine','gearbox','window_drive','mount_number','degree','belt_size','bearing_kind','bearing_size','shaft','transmission','steering','lens_origin','lens_material','spark_alloy','fan_speed','pump_head','pump_regulator','length_mm','thickness_mm'}]
+    return sorted(conflict),sorted(missing),sorted(shared),sorted(target_only),aa,bb
 
-# Minimum distinguishing evidence for code-less identity. Never accept on a fuzzy title score.
-REQUIRED={'fan_motor':{'fan_mount'},'stabilizer_link':{'side'},'window_regulator':{'side','position'},'window_motor':{'side','position'},'fog_light':{'side'},'headlight':{'side'},'taillight':{'side'},'engine_mount':{'mount_number'},'fuel_pump':{'degree'},'stepper':{'engine','version'},'throttle_cable':{'engine'},'gearbox_guide':{'gearbox'}}
+# Per-family minimum identity evidence, in addition to brand, type, fitment and pack.
+REQUIRED={'fan_motor':{'fan_mount'},'stabilizer_link':{'side'},'steering_joint':{'side'},'window_regulator':{'side','position','window_drive'},'window_motor':{'side','position','window_drive'},'fog_light':{'side','position'},'headlight':{'side'},'taillight':{'side'},'engine_mount':{'mount_number'},'fuel_pump':{'degree'},'stepper':{'engine','version'},'gearbox_guide':{'gearbox'},'belt':{'belt_size'},'bearing_set':{'bearing_kind','bearing_size'},'roller_bearing':{'bearing_standard'}}
+def no_code_rule(n,p,a,features,missing,target_only,na,da,car):
+    if missing or target_only or (na and da):return False
+    if a=='throttle_cable':
+        # For a generic Pride cable, both catalogs must identify the Pride family, with no engine/trim conflict.
+        # No blanket rule for all cars or cable types.
+        return contains(norm(n.get('title')),'پراید') and contains(norm(p.get('title_fa')),'پراید') and car=='compatible'
+    return bool(REQUIRED.get(a) and REQUIRED[a]<=set(features))
+
+def title_brand_hint(n,p):
+    source=str(n.get('filter_brand',n.get('brand')) or '')
+    if not source or n.get('brand_conflict'):return False
+    if key(source) in {key('کابل خودرو'),key('متفرقه'),key('بدون برند')}:return False
+    bare=re.sub(r'\s*\([A-Za-z0-9 -]+\)\s*$', '', source)
+    return contains(words(p.get('title_fa')),words(bare))
 
 def evaluate(db,n,p,stage='detail'):
     spec=dk_specs(p); a=typ(n.get('title')); b=typ(p.get('title_fa'))
@@ -234,9 +308,9 @@ def evaluate(db,n,p,stage='detail'):
     brand,name=brand_status(db,n,p);code,nc,dc,shared=codes(n,p,spec,brand)
     av,bv=count_values(n.get('title'),specs_dict(n.get('specifications')),n.get('title_piece_count')),count_values(p.get('title_fa'),spec)
     ps='same' if len(av)==len(bv)==1 and av==bv else 'different' if len(av)==len(bv)==1 else 'unknown'; pack_basis='explicit' if ps!='unknown' else 'unknown'
-    if stage=='detail' and ps=='unknown' and a==b and single_allowed(n.get('title'),a) and single_allowed(p.get('title_fa'),b) and av<={1} and bv<={1}:
+    if stage=='detail' and ps=='unknown' and a==b and (av=={1} or single_allowed(n.get('title'),a)) and (bv=={1} or single_allowed(p.get('title_fa'),b)) and av<={1} and bv<={1}:
         ps='same';pack_basis='inferred_single_component';av={1};bv={1}
-    car,ca,cb=vehicle_status(db,n,p,spec);conf,missing,features=distinctive(n,p,spec)
+    car,ca,cb=vehicle_status(db,n,p,spec);conf,missing,features,target_only,aa,bb=distinctive(n,p,spec)
     reasons=[]
     if ts=='different':reasons.append('part_type')
     if ps=='different':reasons.append('package_count')
@@ -250,10 +324,10 @@ def evaluate(db,n,p,stage='detail'):
     # not interchangeable parts; report separately, never combine their prices as exact offers.
     alternative=None
     if ts=='same' and car=='compatible' and 'marked_fake' not in reasons:
-        if brand=='different' and not conf and not missing and (features or a in {'injector_clip','fuel_tank_bolt','roller_bearing','ball_bearing'}):alternative='OTHER_BRAND' if ps=='same' else 'OTHER_BRAND_PACK_UNCERTAIN'
+        if brand=='different' and not conf and not missing and (features or a in {'injector_clip','fuel_tank_bolt','roller_bearing','ball_bearing','throttle_cable','clutch_cable','bump_stop'}) and not target_only:alternative='OTHER_BRAND' if ps=='same' else 'OTHER_BRAND_PACK_UNCERTAIN'
         elif conf or code=='different' or ps=='different':alternative='RELATED_VERSION'
     if reasons:label='EQUIVALENT' if alternative=='OTHER_BRAND' and reasons==['brand'] else 'REJECTED'
-    elif stage=='detail' and brand==ts==ps=='same' and car=='compatible' and (code=='same' or (not missing and REQUIRED.get(a) and REQUIRED[a]<=set(features) and len(features)>=2)):
+    elif stage=='detail' and brand==ts==ps=='same' and car=='compatible' and (code=='same' or no_code_rule(n,p,a,features,missing,target_only,nc,dc,car)):
         label='MATCHED'
     else:label='PROBABLE_MATCH' if ts=='same' or code=='same' else 'UNKNOWN'
-    return dict(label=label,brand=brand,dk_brand=name,part_type=ts,nob_type=a,dk_type=b,code=code,nob_codes=nc,dk_codes=dc,shared_codes=shared,vehicle=car,nob_vehicles=ca,dk_vehicles=cb,pack=ps,nob_pack=sorted(av),dk_pack=sorted(bv),pack_basis=pack_basis,conflicts=reasons,unknown_qualifiers=missing,shared_qualifiers=features,alternative=alternative,stage=stage)
+    return dict(label=label,brand=brand,dk_brand=name,part_type=ts,nob_type=a,dk_type=b,code=code,nob_codes=nc,dk_codes=dc,shared_codes=shared,vehicle=car,nob_vehicles=ca,dk_vehicles=cb,pack=ps,nob_pack=sorted(av),dk_pack=sorted(bv),pack_basis=pack_basis,conflicts=reasons,unknown_qualifiers=missing,shared_qualifiers=features,target_only_qualifiers=target_only,nob_features={k:sorted(v) for k,v in aa.items()},dk_features={k:sorted(v) for k,v in bb.items()},brand_title_hint=title_brand_hint(n,p),match_basis=('brand_scoped_code' if code=='same' else 'family_signature') if label=='MATCHED' else None,alternative=alternative,stage=stage)
