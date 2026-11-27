@@ -40,9 +40,9 @@ def validate(obj,ids):
         seen.add(x['id'])
     return rr
 
-def call(model,key,payload):
+def call(model,key,payload,prompt=PROMPT):
     if not re.fullmatch(r'[A-Za-z0-9._-]+',model): raise ValueError('Use a model ID only')
-    r=requests.post(f'https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent',headers={'x-goog-api-key':key},json={'systemInstruction':{'parts':[{'text':PROMPT}]},'contents':[{'role':'user','parts':[{'text':dump(payload)}]}],'generationConfig':{'responseMimeType':'application/json','responseJsonSchema':SCHEMA,'maxOutputTokens':8192}},timeout=120)
+    r=requests.post(f'https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent',headers={'x-goog-api-key':key},json={'systemInstruction':{'parts':[{'text':prompt}]},'contents':[{'role':'user','parts':[{'text':dump(payload)}]}],'generationConfig':{'responseMimeType':'application/json','responseJsonSchema':SCHEMA,'maxOutputTokens':8192}},timeout=120,allow_redirects=False)
     if r.status_code!=200: raise RuntimeError(f'Gemini HTTP {r.status_code}; Retry-After={r.headers.get("Retry-After")}; {r.text[:500]}')
     data=r.json(); c=data['candidates'][0]
     if c.get('finishReason')!='STOP': raise ValueError('Incomplete Gemini response: '+str(c.get('finishReason')))

@@ -65,7 +65,8 @@ def jsonstr(x): return json.dumps(x,ensure_ascii=False,separators=(',',':'))
 class Blocked(RuntimeError): pass
 class SearchUnavailable(RuntimeError): pass
 class Client:
-    def __init__(self,path,delay,ttl):
+    def __init__(self,path,delay,ttl,audit=None):
+        self.audit=audit
         self.db=sqlite3.connect(path); self.delay=delay; self.ttl=ttl*3600
         self.db.execute('CREATE TABLE IF NOT EXISTS cache(url TEXT PRIMARY KEY, ts REAL, body TEXT)'); self.db.commit()
         self.s=requests.Session(); self.s.headers.update({'User-Agent':'PartsComparison/1.0 (read-only research)','Accept':'*/*','Accept-Language':'fa,en;q=0.8'})
@@ -73,11 +74,22 @@ class Client:
     def get(self,url,params=None):
         full=requests.Request('GET',url,params=params).prepare().url
         hit=self.db.execute('SELECT ts,body FROM cache WHERE url=?',(full,)).fetchone()
-        if hit and time.time()-hit[0]<=self.ttl: return hit[1],datetime.fromtimestamp(hit[0],timezone.utc).isoformat(timespec='seconds')
+        if hit and time.time()-hit[0]<=self.ttl:
+            if self.audit: self.audit('cache',None,'hit')
+            return hit[1],datetime.fromtimestamp(hit[0],timezone.utc).isoformat(timespec='seconds')
         for attempt in range(3):
             time.sleep(max(0,self.delay-(time.monotonic()-self.last)))
             try:
-                self.last=time.monotonic(); r=self.s.get(full,timeout=30,headers=DK_HEADERS if urlsplit(full).hostname=='api.digikala.com' else None)
+                self.last=time.monotonic()
+                token=self.audit('start',None,'') if self.audit else None
+                try:
+                    r=self.s.get(full,timeout=30,headers=DK_HEADERS if urlsplit(full).hostname=='api.digikala.com' else None,allow_redirects=not bool(self.audit))
+                except BaseException as e:
+                    if self.audit: self.audit('finish',token,type(e).__name__)
+                    raise
+                if self.audit:
+                    self.audit('finish',token,'HTTP '+str(r.status_code))
+                    if r.is_redirect: raise Blocked('Unexpected API redirect; stop and inspect endpoint')
                 if r.status_code in (401,403,429): raise Blocked(f'HTTP {r.status_code}: {full}; stop and check access rules / Retry-After={r.headers.get("Retry-After")}')
                 if r.status_code>=500: raise requests.HTTPError(str(r.status_code))
                 r.raise_for_status(); r.encoding='utf-8'; body=r.text

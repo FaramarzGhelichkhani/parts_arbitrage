@@ -1,4 +1,4 @@
-"""Read an existing NobParts SQLite snapshot; store DK candidates and details. No AI."""
+"""Catalog matching entry point (V7); legacy V6 helpers remain for regression tests."""
 import argparse, json, sqlite3, sys, re
 import requests
 from pathlib import Path
@@ -150,4 +150,6 @@ def main():
         with db: db.execute('INSERT INTO errors VALUES(?,?,?,?)',(stamp(),a.stage,'run',str(e)))
         print('STOP: progress saved:',str(e),file=sys.stderr); status(db); return 1
     status(db); return int(db.execute('SELECT count(DISTINCT pid) FROM candidates WHERE pid NOT IN (SELECT pid FROM details)').fetchone()[0]>0) if a.stage!='search' else 0
-if __name__=='__main__': sys.exit(main())
+if __name__=='__main__':
+    from v7_pipeline import main as v7_main
+    sys.exit(v7_main())

@@ -1,5 +1,12 @@
 # Changelog
 
+## V7.0
+- Bounded two-stage search with five organic results per query and early stop on the first verified candidate.
+- Screen summaries before requesting details, then verify identity using the detailed record.
+- Respect shared part compatibility; do not treat different vehicle names alone as a mismatch.
+- Persist results, request attempts, cache reuse, progress and seller offers; export an independent audit workbook.
+- Use a new database for the updated workflow; preserve earlier snapshots and reusable HTTP cache.
+
 ## V6.1
 - Resolve part brands at collection time, keeping source evidence and conflicting metadata separate.
 - Repair previously collected records offline with a database backup; preserve price and availability.
