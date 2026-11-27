@@ -341,7 +341,18 @@ def title_brand_hint(n,p):
 def manufacturer_title_evidence(n,p):
     source=str(n.get('filter_brand',n.get('brand')) or '')
     if not source or n.get('brand_conflict') or key(source) in {key(x) for x in ('کابل خودرو','متفرقه','بدون برند','generic','other','miscellaneous')}:return False
-    bare=re.sub(r'\s*\([A-Za-z0-9 -]+\)\s*
+    bare=re.sub(r'\s*\([A-Za-z0-9 -]+\)\s*$', '', source)
+    names={source,bare}
+    m=re.fullmatch(r'.+?\s*\(([A-Za-z][A-Za-z0-9 -]+)\)\s*',source)
+    if m:names.add(m[1])
+    for canon,aa in ALIASES.items():
+        group={key(x) for x in [canon,*aa]}
+        if {key(x) for x in names}&group:names.update([canon,*aa])
+    if key(source) in {key(x) for x in ('یاتاقان بوش ایران','یاتاقان بوش ایران (IBBC)','IBBC')}:
+        names.update(['یاتاقان بوش ایران','IBBC'])
+    return title_manufacturer(p.get('title_fa'),names)
+
+def evaluate(db,n,p,stage='detail'):
     spec=dk_specs(p); ns=specs_dict(n.get('specifications'))
     a=typ(n.get('title')); b=typ(p.get('title_fa'))
     an=component_name(n.get('title'),ns); bn=component_name(p.get('title_fa'),spec)
@@ -387,59 +398,3 @@ def manufacturer_title_evidence(n,p):
     elif identity_confirmed and ps=='same':label='MATCHED'
     else:label='PROBABLE_MATCH' if component_same or code=='same' else 'UNKNOWN'
     return dict(label=label,brand=brand,dk_brand=name,part_type=ts,nob_type=a,dk_type=b,code=code,nob_codes=nc,dk_codes=dc,shared_codes=shared,vehicle=car,nob_vehicles=ca,dk_vehicles=cb,pack=ps,nob_pack=sorted(av),dk_pack=sorted(bv),pack_basis=pack_basis,conflicts=reasons,unknown_qualifiers=missing,shared_qualifiers=features,target_only_qualifiers=target_only,nob_features={k:sorted(v) for k,v in aa.items()},dk_features={k:sorted(v) for k,v in bb.items()},brand_title_hint=title_brand_hint(n,p),brand_basis=brand_basis,match_basis=basis if label=='MATCHED' else None,alternative=alternative,stage=stage,unrelated=unrelated,nob_component_name=an,dk_component_name=bn,identity_confirmed=identity_confirmed,identity_basis=basis if identity_confirmed else None,package_comparable=ps=='same')
-, '', source)
-    names={source,bare}
-    m=re.fullmatch(r'.+?\s*\(([A-Za-z][A-Za-z0-9 -]+)\)\s*',source)
-    if m:names.add(m[1])
-    for canon,aa in ALIASES.items():
-        group={key(x) for x in [canon,*aa]}
-        if {key(x) for x in names}&group:names.update([canon,*aa])
-    if key(source) in {key(x) for x in ('یاتاقان بوش ایران','یاتاقان بوش ایران (IBBC)','IBBC')}:
-        names.update(['یاتاقان بوش ایران','IBBC'])
-    return title_manufacturer(p.get('title_fa'),names)
-
-def evaluate(db,n,p,stage='detail'):
-    spec=dk_specs(p); ns=specs_dict(n.get('specifications'))
-    a=typ(n.get('title')); b=typ(p.get('title_fa'))
-    an=component_name(n.get('title'),ns); bn=component_name(p.get('title_fa'),spec)
-    component_same=bool(an and an==bn)
-    # Different explicitly recognized component names are evidence of different
-    # parts. Missing taxonomy is not a mismatch and cannot veto a shared MPN.
-    component_conflict=bool(an and bn and an!=bn and {an,bn}!={'roller_bearing','ball_bearing'})
-    ts='same' if component_same else 'different' if component_conflict else 'unknown'
-    brand,name=brand_status(db,n,p);code,nc,dc,shared=codes(n,p,spec,brand)
-    av,bv=count_values(n.get('title'),ns,n.get('title_piece_count')),count_values(p.get('title_fa'),spec)
-    ps='same' if len(av)==len(bv)==1 and av==bv else 'different' if len(av)==len(bv)==1 else 'unknown'
-    pack_basis='explicit' if ps!='unknown' else 'unknown'
-    car,ca,cb=vehicle_status(db,n,p,spec)
-    conf,missing,features,target_only,aa,bb=distinctive(n,p,spec)
-    # Quantity inference uses component evidence, not equality or similarity of titles.
-    if stage=='detail' and ps=='unknown' and (component_same or (code=='same' and not component_conflict)) and generic_single(n.get('title'),a,av) and generic_single(p.get('title_fa'),b,bv) and av<={1} and bv<={1}:
-        ps='same';pack_basis='inferred_single_component';av={1};bv={1}
-    unrelated=component_conflict and code!='same'
-    identity_conflicts=[]
-    if unrelated:identity_conflicts.append('part_type')
-    if code=='different':identity_conflicts.append('manufacturer_number')
-    if car=='incompatible':identity_conflicts.append('vehicle')
-    identity_conflicts.extend(x for x in conf if not (stage=='summary' and brand==code=='same' and x in ('engine','gearbox','transmission')))
-    if nested(p,'properties','is_fake') is True or p.get('is_fake') is True:identity_conflicts.append('marked_fake')
-    if brand=='different':identity_conflicts.append('brand')
-    reasons=list(identity_conflicts)
-    if ps=='different':reasons.append('package_count')
-    # No title equality, title similarity threshold, or family admission whitelist.
-    basis=identity_basis(brand=brand,code=code,vehicle=car,component_same=component_same,
-        component_conflict=component_conflict,conflicts=identity_conflicts,missing=missing,
-        target_only=target_only,shared_features=features,both_codes=bool(nc and dc),
-        group_risk=bool(re.search(PACK_RISK,norm(n.get('title'))) or re.search(PACK_RISK,norm(p.get('title_fa')))))
-    identity_confirmed=bool(stage=='detail' and basis)
-    # Retain exact-sale-unit semantics of MATCHED and the old alternative sheets.
-    # An identified part with a different/unknown package is separately auditable.
-    alternative=None
-    if component_same and car=='compatible' and 'marked_fake' not in reasons:
-        if brand=='different' and not conf and not missing and not target_only and (features or not re.search(PACK_RISK,norm(n.get('title')))):
-            alternative='OTHER_BRAND' if ps=='same' else 'OTHER_BRAND_PACK_UNCERTAIN'
-        elif conf or code=='different' or ps=='different':alternative='RELATED_VERSION'
-    if reasons:label='EQUIVALENT' if alternative=='OTHER_BRAND' and reasons==['brand'] else 'REJECTED'
-    elif identity_confirmed and ps=='same':label='MATCHED'
-    else:label='PROBABLE_MATCH' if component_same or code=='same' else 'UNKNOWN'
-    return dict(label=label,brand=brand,dk_brand=name,part_type=ts,nob_type=a,dk_type=b,code=code,nob_codes=nc,dk_codes=dc,shared_codes=shared,vehicle=car,nob_vehicles=ca,dk_vehicles=cb,pack=ps,nob_pack=sorted(av),dk_pack=sorted(bv),pack_basis=pack_basis,conflicts=reasons,unknown_qualifiers=missing,shared_qualifiers=features,target_only_qualifiers=target_only,nob_features={k:sorted(v) for k,v in aa.items()},dk_features={k:sorted(v) for k,v in bb.items()},brand_title_hint=title_brand_hint(n,p),match_basis=basis if label=='MATCHED' else None,alternative=alternative,stage=stage,unrelated=unrelated,nob_component_name=an,dk_component_name=bn,identity_confirmed=identity_confirmed,identity_basis=basis if identity_confirmed else None,package_comparable=ps=='same')
