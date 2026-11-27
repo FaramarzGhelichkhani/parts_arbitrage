@@ -151,5 +151,5 @@ def main():
         print('STOP: progress saved:',str(e),file=sys.stderr); status(db); return 1
     status(db); return int(db.execute('SELECT count(DISTINCT pid) FROM candidates WHERE pid NOT IN (SELECT pid FROM details)').fetchone()[0]>0) if a.stage!='search' else 0
 if __name__=='__main__':
-    from v7_pipeline import main as v7_main
-    sys.exit(v7_main())
+    from dk_search_pilot import main as pilot_main
+    sys.exit(pilot_main())

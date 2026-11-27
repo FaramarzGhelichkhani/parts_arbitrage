@@ -1,5 +1,10 @@
 # Changelog
 
+## V7.1
+- Default entry point runs a standalone search-only comparison; no model requests or automatic matches.
+- Preserve top-five ranks for both title and filtered queries; deduplicate detail collection and export unverified candidates for review.
+- Log network attempts, cache reuse, and completed work. Keep earlier pipeline code and databases unchanged.
+
 ## V7.0
 - Bounded two-stage search with five organic results per query and early stop on the first verified candidate.
 - Screen summaries before requesting details, then verify identity using the detailed record.
