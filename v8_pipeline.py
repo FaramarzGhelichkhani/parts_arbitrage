@@ -1,15 +1,15 @@
 """One title query, conservative rules, sequential detail lookup, resumable audit."""
-import argparse,json,sqlite3,sys
+import argparse,json,sqlite3,sys,statistics
 from pathlib import Path
 from collections import defaultdict,deque
 import requests,xlsxwriter
 from digikala_crawler import init,dump
-from dk_api import Client,detail,get_offers,stamp,compact
+from dk_api import Client,detail,get_offers,stamp,compact,nested,num
 from nob_source import read_source
 from dk_search_pilot import setup as pilot_setup,Audit,search,price_stats,status as pilot_status
 from product_matcher import evaluate,dk_specs
 
-POLICY='v8.0-title-top5-rules'
+POLICY='v8.1-title-top5-rules'
 SCOPE='First five organic results only; not evidence of absence across the marketplace.'
 
 def setup(db):
@@ -18,6 +18,7 @@ def setup(db):
     CREATE TABLE IF NOT EXISTS v8_decisions(url TEXT,pid TEXT,stage TEXT,result TEXT,at TEXT,PRIMARY KEY(url,pid,stage));
     CREATE TABLE IF NOT EXISTS v8_results(url TEXT PRIMARY KEY,status TEXT,pid TEXT,reason TEXT,at TEXT);
     CREATE TABLE IF NOT EXISTS v8_excluded(url TEXT PRIMARY KEY);
+    CREATE TABLE IF NOT EXISTS v81_alternatives(url TEXT,pid TEXT,kind TEXT,result TEXT,at TEXT,PRIMARY KEY(url,pid));
     ''')
 
 def seed(db,source,limit,exclude):
@@ -73,27 +74,70 @@ def fetch_one(db,client,audit,url,pid,vid):
     with db:db.execute('INSERT INTO details VALUES(?,?,?)',(pid,dump(p),at))
     print('DETAIL SAVED dkp='+pid,flush=True);return p,at
 
-def run(db,client,audit,after=None):
+def replay_import(db,paths):
+    """Import exactly the original source snapshots and title hits. No HTTP/cache required."""
+    cfg=[str(Path(x).resolve()) for x in paths]
+    if len(set(cfg))!=len(cfg):raise ValueError('Duplicate replay input')
+    old=db.execute("SELECT v FROM config WHERE k='v81_replay'").fetchone()
+    if old:
+        if json.loads(old[0])!=cfg:raise ValueError('Replay inputs changed: use new database')
+        return
+    if db.execute('SELECT 1 FROM source LIMIT 1').fetchone():raise ValueError('Replay needs an empty database')
+    with db:
+        for path in cfg:
+            if not Path(path).is_file():raise FileNotFoundError(path)
+            src=sqlite3.connect(Path(path).as_uri()+'?mode=ro',uri=True)
+            try:
+                for url,body in src.execute('SELECT url,body FROM source ORDER BY rowid'):
+                    if not src.execute("SELECT 1 FROM pilot_searches WHERE url=? AND method='title'",(url,)).fetchone():raise ValueError('Missing saved title search for '+url)
+                    db.execute('INSERT OR IGNORE INTO source VALUES(?,?)',(url,body))
+                for row in src.execute("SELECT * FROM pilot_searches WHERE method='title'"):
+                    db.execute('INSERT OR IGNORE INTO pilot_searches VALUES(?,?,?,?,?,?)',row)
+                for url,method,rank,pid,card in src.execute("SELECT * FROM pilot_hits WHERE method='title' ORDER BY url,rank"):
+                    db.execute('INSERT OR IGNORE INTO pilot_hits VALUES(?,?,?,?,?)',(url,method,rank,pid,card))
+                    vid=src.execute('SELECT vid FROM candidates WHERE url=? AND pid=?',(url,pid)).fetchone()
+                    db.execute('INSERT OR IGNORE INTO candidates VALUES(?,?,?,?)',(url,pid,card,vid[0] if vid else None))
+                for pid,body,at in src.execute('SELECT pid,body,at FROM details'):
+                    db.execute('INSERT INTO details VALUES(?,?,?) ON CONFLICT(pid) DO UPDATE SET body=excluded.body,at=excluded.at WHERE excluded.at>details.at',(pid,body,at))
+                for table in ('brands','vehicles'):
+                    db.executemany(f'INSERT OR IGNORE INTO {table} VALUES(?,?)',src.execute(f'SELECT id,body FROM {table}'))
+            finally:src.close()
+        db.execute('DELETE FROM details WHERE pid NOT IN (SELECT pid FROM candidates)')
+        db.execute("INSERT INTO config VALUES('v81_replay',?)",(dump(cfg),))
+    print('REPLAY imported_sources='+str(db.execute('SELECT count(*) FROM source').fetchone()[0])+' mode=offline',flush=True)
+
+
+def run(db,client,audit,after=None,offline=False):
     rows=list(db.execute('SELECT url,body FROM source WHERE url NOT IN (SELECT url FROM v8_results) ORDER BY rowid'))
     for i,(url,body) in enumerate(rows,1):
         n=json.loads(body);print(f'PRODUCT {i}/{len(rows)} START sku={n.get("sku") or "-"}',flush=True)
         search(db,client,audit,url,'title',{'q':n['title'],'page':1})
-        hits=list(db.execute('SELECT h.pid,h.card,c.vid FROM pilot_hits h JOIN candidates c ON c.url=h.url AND c.pid=h.pid WHERE h.url=? AND h.method=\'title\' ORDER BY h.rank',(url,)))
+        hits=list(db.execute("SELECT h.pid,h.card,c.vid FROM pilot_hits h JOIN candidates c ON c.url=h.url AND c.pid=h.pid WHERE h.url=? AND h.method='title' ORDER BY h.rank",(url,)))
         seen=[];selected=None;missing=False
         for pid,card,vid in hits:
             p=json.loads(card);d=assess(db,url,pid,n,p,'summary')
-            # Summary rejection based on explicit contradictions only; generic brand/vehicle uncertainty is retained.
-            if d['label'] in ('REJECTED','EQUIVALENT'):
-                seen.append(d);continue
-            p,at=fetch_one(db,client,audit,url,pid,vid)
-            if p is None:missing=True;continue
-            d=assess(db,url,pid,n,p,'detail');seen.append(d)
-            if d['label']=='MATCHED':selected=pid;break
+            raw=db.execute('SELECT body,at FROM details WHERE pid=?',(pid,)).fetchone()
+            if raw:
+                audit.set('detail',url,pid);audit.event('reuse',state='saved detail');p=json.loads(raw[0]);d=assess(db,url,pid,n,p,'detail')
+            elif d['label'] not in ('REJECTED','EQUIVALENT'):
+                if offline:missing=True
+                else:
+                    p,at=fetch_one(db,client,audit,url,pid,vid)
+                    if p is None:missing=True
+                    else:d=assess(db,url,pid,n,p,'detail')
+            # Never fetch details merely to price a rejected/alternative candidate.
+            if d.get('alternative'):
+                with db:db.execute('INSERT OR REPLACE INTO v81_alternatives VALUES(?,?,?,?,?)',(url,pid,d['alternative'],dump(d),stamp()))
+            seen.append(d)
+            if d['label']=='MATCHED' and selected is None:
+                selected=pid
+                if not offline:break
         if selected:state,reason='MATCHED','First rule-confirmed candidate in title rank order'
         elif missing or any(d['label'] in ('UNKNOWN','PROBABLE_MATCH') for d in seen):state,reason='REVIEW','Incomplete or ambiguous identity evidence'
+        elif any(d.get('alternative') for d in seen):state,reason='ALTERNATIVES_ONLY','Other brands or related versions observed; no exact match confirmed'
         elif not hits or (len(seen)==len(hits) and all(d['part_type']=='different' for d in seen)):
             state,reason='NO_SIMILAR_FOUND','No same-type candidate observed in top five; verify broader market manually'
-        else:state,reason='NOT_FOUND','Similar or alternative products observed, but no verified identical product'
+        else:state,reason='NOT_FOUND','Similar products observed, but no verified identical product or supported alternative'
         with db:
             db.execute('INSERT INTO v8_results VALUES(?,?,?,?,?)',(url,state,selected,reason,stamp()))
             db.execute('INSERT INTO pilot_done VALUES(?,?)',(url,stamp()))
@@ -104,11 +148,12 @@ def run(db,client,audit,after=None):
 
 def status(db,run_id=None):
     counts=pilot_status(db,run_id)
-    for state in ('MATCHED','REVIEW','NOT_FOUND','NO_SIMILAR_FOUND'):
+    for state in ('MATCHED','REVIEW','NOT_FOUND','NO_SIMILAR_FOUND','ALTERNATIVES_ONLY'):
         counts[state]=db.execute('SELECT count(*) FROM v8_results WHERE status=?',(state,)).fetchone()[0]
     counts['excluded_sources']=db.execute('SELECT count(*) FROM v8_excluded').fetchone()[0]
+    counts['alternative_candidates']=db.execute('SELECT count(*) FROM v81_alternatives').fetchone()[0]
     counts['decisions']=db.execute('SELECT count(*) FROM v8_decisions').fetchone()[0]
-    print('MATCH RESULTS '+' '.join(f'{k}={counts[k]}' for k in ('MATCHED','REVIEW','NOT_FOUND','NO_SIMILAR_FOUND','excluded_sources','decisions')),flush=True)
+    print('MATCH RESULTS '+' '.join(f'{k}={counts[k]}' for k in ('MATCHED','REVIEW','NOT_FOUND','NO_SIMILAR_FOUND','ALTERNATIVES_ONLY','excluded_sources','decisions','alternative_candidates')),flush=True)
     return counts
 
 def price_row(p):
@@ -143,14 +188,35 @@ def export(db,path):
                     r=db.execute('SELECT body,at FROM details WHERE pid=?',(pid,)).fetchone()
                     if r:p=json.loads(r[0]);at=r[1]
                 yield [url,n.get('sku'),n.get('title'),n.get('brand'),n.get('vehicle_model') or n.get('compatibility'),n.get('listed_price_toman'),n.get('price_basis'),state or 'PENDING',pid,'https://www.digikala.com/product/dkp-'+pid+'/' if pid else None,reason,ct,dt,p.get('title_fa'),at,*(price_row(p) if p else [None]*9),SCOPE]
-        sheet('Products',cols,products());sheet('Matches',cols,products({'MATCHED'}));sheet('Review',cols,products({'REVIEW','NOT_FOUND'}));sheet('No_similar_found',cols,products({'NO_SIMILAR_FOUND'}));sheet('No_exact_match',cols,products({'REVIEW','NOT_FOUND','NO_SIMILAR_FOUND'}))
+        sheet('Products',cols,products());sheet('Matches',cols,products({'MATCHED'}));sheet('Review',cols,products({'REVIEW','NOT_FOUND'}));sheet('No_similar_found',cols,products({'NO_SIMILAR_FOUND'}));sheet('No_exact_match',cols,products({'REVIEW','NOT_FOUND','NO_SIMILAR_FOUND','ALTERNATIVES_ONLY'}))
+        sheet('Alternatives_only',cols,products({'ALTERNATIVES_ONLY'}))
+        def alternatives():
+            for url,pid,kind,result,body,at,state in db.execute("SELECT a.url,a.pid,a.kind,a.result,d.body,d.at,r.status FROM v81_alternatives a LEFT JOIN details d ON d.pid=a.pid LEFT JOIN v8_results r ON r.url=a.url WHERE r.status<>'MATCHED' ORDER BY a.url,a.pid"):
+                n=json.loads(db.execute('SELECT body FROM source WHERE url=?',(url,)).fetchone()[0]);d=json.loads(result)
+                card=db.execute("SELECT card FROM pilot_hits WHERE url=? AND pid=? AND method='title'",(url,pid)).fetchone()[0];p=json.loads(body or card)
+                yield [url,n.get('sku'),n.get('title'),n.get('brand'),state,pid,'https://www.digikala.com/product/dkp-'+pid+'/',p.get('title_fa'),d.get('dk_brand'),kind,d.get('pack'),d.get('nob_pack'),d.get('dk_pack'),d.get('conflicts'),d.get('unknown_qualifiers'),d.get('shared_qualifiers'),at,*(price_row(p) if body else [None]*9),num(nested(json.loads(card),'default_variant','price','selling_price'))/10 if num(nested(json.loads(card),'default_variant','price','selling_price')) else None,'Observed prices of this alternative DKP only; not exact-product prices. No extra detail request.']
+        sheet('Alternative_prices',['nob_url','sku','nob_title','nob_brand','source_status','dkp','dk_url','dk_title','dk_brand','alternative_kind','pack_status','nob_pack','dk_pack','conflicts','unknown_qualifiers','shared_qualifiers','dk_at',*PRICE_COLS,'search_display_price_toman','price_scope'],alternatives())
+        # Aggregate observed alternative listing/seller prices only within a known package count.
+        # Keep distinct configurations out of the same range: related versions are per DKP only.
+        def alternative_ranges():
+            groups=defaultdict(list)
+            for url,pid,kind,result,body,at in db.execute("SELECT a.url,a.pid,a.kind,a.result,d.body,d.at FROM v81_alternatives a JOIN details d ON d.pid=a.pid JOIN v8_results r ON r.url=a.url WHERE r.status<>'MATCHED'"):
+                d=json.loads(result);p=json.loads(body);counts=d.get('dk_pack',[])
+                if kind!='OTHER_BRAND' or d.get('pack_basis')!='explicit' or len(counts)!=1 or price_row(p)[2] is None:continue
+                by={}
+                for o in get_offers(p):by[o['seller_id']]=min(by.get(o['seller_id'],float('inf')),o['price'])
+                groups[(url,counts[0])].append((pid,at,list(by.values())))
+            for (url,count),records in sorted(groups.items()):
+                n=json.loads(db.execute('SELECT body FROM source WHERE url=?',(url,)).fetchone()[0]);values=[v for _,_,vs in records for v in vs]
+                if values:yield [url,n.get('sku'),n.get('title'),count,len(records),len(values),min(values),statistics.median(values),max(values),[pid for pid,_,_ in records],min(at for _,at,_ in records),max(at for _,at,_ in records),'Lowest per seller per DKP; observed other-brand listings, not exact equivalents or profit estimates.']
+        sheet('Alternative_ranges',['nob_url','sku','nob_title','dk_pack_count','priced_dkps','listing_seller_pairs','min_toman','median_toman','max_toman','dkps','oldest_price_at','newest_price_at','price_scope'],alternative_ranges())
         def candidates():
             for url,pid,rank,card,body,at in db.execute("SELECT h.url,h.pid,h.rank,h.card,d.body,d.at FROM pilot_hits h LEFT JOIN details d ON d.pid=h.pid WHERE h.method='title' ORDER BY h.url,h.rank"):
                 n=json.loads(db.execute('SELECT body FROM source WHERE url=?',(url,)).fetchone()[0]);p=json.loads(body or card);s=saved(db,url,pid,'summary') or {};f=saved(db,url,pid,'detail') or {};d=f or s
                 missing=db.execute('SELECT reason FROM pilot_missing WHERE pid=?',(pid,)).fetchone()
                 selected=db.execute('SELECT 1 FROM v8_results WHERE url=? AND pid=?',(url,pid)).fetchone() is not None
-                yield [url,n.get('title'),n.get('brand'),pid,rank,'https://www.digikala.com/product/dkp-'+pid+'/',p.get('title_fa'),s.get('label'),f.get('label'),d.get('label') or 'NOT_EVALUATED',d.get('brand'),d.get('dk_brand'),d.get('part_type'),d.get('code'),d.get('shared_codes'),d.get('vehicle'),d.get('nob_vehicles'),d.get('dk_vehicles'),d.get('pack'),d.get('nob_pack'),d.get('dk_pack'),d.get('conflicts'),d.get('unknown_qualifiers'),p.get('specifications'),bool(body),missing[0] if missing else None,at,selected,*(price_row(p) if body else [None]*9),'']
-        sheet('Candidates',['nob_url','nob_title','nob_brand','dkp','rank','dk_url','dk_title','summary_label','detail_label','decision','brand_evidence','dk_brand','part_type','code','shared_codes','vehicle','nob_vehicles','dk_vehicles','pack','nob_pack','dk_pack','conflicts','unknown_qualifiers','dk_specifications','detail_available','detail_error','dk_at','selected',*PRICE_COLS,'manual_review'],candidates())
+                yield [url,n.get('title'),n.get('brand'),pid,rank,'https://www.digikala.com/product/dkp-'+pid+'/',p.get('title_fa'),s.get('label'),f.get('label'),d.get('label') or 'NOT_EVALUATED',d.get('brand'),d.get('dk_brand'),d.get('part_type'),d.get('code'),d.get('shared_codes'),d.get('vehicle'),d.get('nob_vehicles'),d.get('dk_vehicles'),d.get('pack'),d.get('nob_pack'),d.get('dk_pack'),d.get('conflicts'),d.get('unknown_qualifiers'),d.get('shared_qualifiers'),d.get('nob_codes'),d.get('dk_codes'),d.get('pack_basis'),d.get('alternative'),p.get('specifications'),bool(body),missing[0] if missing else None,at,selected,*(price_row(p) if body else [None]*9),'']
+        sheet('Candidates',['nob_url','nob_title','nob_brand','dkp','rank','dk_url','dk_title','summary_label','detail_label','decision','brand_evidence','dk_brand','part_type','code','shared_codes','vehicle','nob_vehicles','dk_vehicles','pack','nob_pack','dk_pack','conflicts','unknown_qualifiers','shared_qualifiers','nob_codes','dk_codes','pack_basis','alternative_kind','dk_specifications','detail_available','detail_error','dk_at','selected',*PRICE_COLS,'manual_review'],candidates())
         sheet('Search_log',['nob_url','method','params','organic_count','total_pages','at'],db.execute('SELECT * FROM pilot_searches ORDER BY url'))
         def offers():
             for pid,body in db.execute('SELECT pid,body FROM details ORDER BY pid'):
@@ -160,10 +226,10 @@ def export(db,path):
     tmp.replace(path);print('EXPORT '+str(path),flush=True)
 
 def main():
-    p=argparse.ArgumentParser(description='V8 title-only deterministic matching; no AI calls');p.add_argument('--nob-db',default='nob_available.sqlite');p.add_argument('--db',default='dk_catalog_v8.sqlite');p.add_argument('--cache',default='dk_http_cache.sqlite');p.add_argument('--output',default='dk_candidates_v8.xlsx');p.add_argument('--exclude-db',action='append',default=[],help='Exclude all source URLs in an earlier pilot database; repeatable');p.add_argument('--limit',type=int,default=20);p.add_argument('--delay',type=float,default=2);p.add_argument('--export-every',type=int,default=1);p.add_argument('--status',action='store_true');p.add_argument('--export-only',action='store_true');p.add_argument('--seed-only',action='store_true');a=p.parse_args()
+    p=argparse.ArgumentParser(description='V8 title-only deterministic matching; no AI calls');p.add_argument('--nob-db',default='nob_available.sqlite');p.add_argument('--db',default='dk_catalog_v81.sqlite');p.add_argument('--cache',default='dk_http_cache.sqlite');p.add_argument('--output',default='dk_candidates_v81.xlsx');p.add_argument('--exclude-db',action='append',default=[],help='Exclude all source URLs in an earlier pilot database; repeatable');p.add_argument('--replay-db',action='append',default=[],help='Re-evaluate saved title hits offline; repeat for each prior pilot');p.add_argument('--limit',type=int,default=20);p.add_argument('--delay',type=float,default=2);p.add_argument('--export-every',type=int,default=1);p.add_argument('--status',action='store_true');p.add_argument('--export-only',action='store_true');p.add_argument('--seed-only',action='store_true');a=p.parse_args()
     if a.limit<0 or a.delay<1 or a.export_every<0:p.error('Invalid limit/delay/export interval (delay >= 1 second)')
     paths={Path(x).resolve() for x in (a.nob_db,a.db,a.cache,a.output)}
-    if len(paths)!=4 or paths & {Path(x).resolve() for x in a.exclude_db}:p.error('Source, database, cache, output and exclusions must be separate')
+    if len(paths)!=4 or paths & {Path(x).resolve() for x in a.exclude_db+a.replay_db}:p.error('Source, database, cache, output and exclusions must be separate')
     if (a.status or a.export_only) and not Path(a.db).is_file():p.error('Database does not exist')
     db=init(a.db);client=None;ready=False;rc=0
     try:
@@ -175,22 +241,27 @@ def main():
         if a.status:status(db);return 0
         if a.export_only:export(db,a.output);return 0
         with db:db.execute("INSERT OR IGNORE INTO config VALUES('v8_policy',?)",(POLICY,))
-        seed(db,a.nob_db,a.limit,a.exclude_db);ready=True
+        if a.replay_db:
+            if a.exclude_db:raise ValueError('Replay cannot be combined with exclusions')
+            replay_import(db,a.replay_db)
+        elif db.execute("SELECT 1 FROM config WHERE k='v81_replay'").fetchone():raise ValueError('Replay database requires original --replay-db arguments')
+        else:seed(db,a.nob_db,a.limit,a.exclude_db)
+        ready=True
         if a.seed_only:export(db,a.output);return 0
-        audit=Audit(db);client=Client(a.cache,a.delay,24*365,audit=audit.event);done=0
+        audit=Audit(db);client=None if a.replay_db else Client(a.cache,a.delay,24*365,audit=audit.event);done=0
         def after():
             nonlocal done
             done+=1
             if a.export_every and done%a.export_every==0:export(db,a.output)
-        run(db,client,audit,after)
+        run(db,client,audit,after,offline=bool(a.replay_db))
     except (Exception,KeyboardInterrupt) as e:
         rc=1;msg=str(e) or type(e).__name__;print('STOP: committed progress saved: '+msg,file=sys.stderr,flush=True)
         with db:db.execute('INSERT INTO errors VALUES(?,?,?,?)',(stamp(),'v8','run',msg))
     finally:
         if client is not None:
             client.s.close();client.db.close()
-            if ready:
-                try:export(db,a.output)
-                except Exception as e:print('EXPORT FAILED: '+str(e),file=sys.stderr);rc=1
+        if ready:
+            try:export(db,a.output)
+            except Exception as e:print('EXPORT FAILED: '+str(e),file=sys.stderr);rc=1
         db.close()
     return rc

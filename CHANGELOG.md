@@ -1,5 +1,12 @@
 # Changelog
 
+## V8.1
+- Scope part-number comparison to independently matched manufacturer brands; separate technical specifications from codes.
+- Improve explicit model codes, single-component evidence, localized negative fitment and configuration checks.
+- Record other-brand candidates and related versions with existing seller-price evidence, without extra detail requests.
+- Replay saved title-search snapshots from earlier databases offline, preserving original data.
+- Add decision evidence, alternative price ranges and replay request counters.
+
 ## V8.0
 - One title-only search with five organic results; no model requests.
 - Conservative deterministic identity rules, sequential detail lookup, early stop on a supported match.

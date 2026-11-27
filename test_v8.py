@@ -33,7 +33,7 @@ class V8(unittest.TestCase):
         c=FakeClient(self.audit,[self.product(1,'فیلتر روغن دنا'),self.product(2,'تسمه تایم دنا')]);v.run(self.db,c,self.audit)
         self.assertEqual(c.details,[]);self.assertEqual(self.db.execute('SELECT status FROM v8_results').fetchone()[0],'NO_SIMILAR_FOUND');v.export(self.db,self.root/'r.xlsx');self.check_export()
     def test_similar_not_absent(self):
-        p=self.product(1,'شمع NGK کد 6962 دو عددی دنا');c=FakeClient(self.audit,[p]);v.run(self.db,c,self.audit);self.assertEqual(self.db.execute('SELECT status FROM v8_results').fetchone()[0],'NOT_FOUND')
+        p=self.product(1,'شمع NGK کد 6962 دو عددی دنا');c=FakeClient(self.audit,[p]);v.run(self.db,c,self.audit);self.assertEqual(self.db.execute('SELECT status FROM v8_results').fetchone()[0],'ALTERNATIVES_ONLY')
     def test_resume(self):
         a=self.product(1,'شمع NGK چهار عددی دنا',title_en='');b=self.product(2);c=FakeClient(self.audit,[a,b],products={1:a,2:b});original=c.api
         def fail(path,params):
