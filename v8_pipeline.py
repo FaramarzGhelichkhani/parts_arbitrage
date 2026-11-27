@@ -23,10 +23,13 @@ def setup(db):
     CREATE TABLE IF NOT EXISTS v81_alternatives(url TEXT,pid TEXT,kind TEXT,result TEXT,at TEXT,PRIMARY KEY(url,pid));
     ''')
 
-def seed(db,source,limit,exclude):
+def seed(db,source,limit,exclude,extend=False):
     cfg={'source':str(Path(source).resolve()),'limit':limit,'exclude':[str(Path(x).resolve()) for x in exclude]}
     old=db.execute("SELECT v FROM config WHERE k='v8_snapshot'").fetchone()
-    if old and json.loads(old[0])!=cfg:raise ValueError('Snapshot settings changed: use same options or new database')
+    if old and json.loads(old[0])!=cfg:
+        previous=json.loads(old[0])
+        if not extend or previous['source']!=cfg['source'] or previous['exclude']!=cfg['exclude'] or not previous['limit'] or limit<previous['limit']:
+            raise ValueError('Snapshot settings changed: use same options or new database')
     if not old:
         excluded=set()
         for path in cfg['exclude']:
@@ -48,7 +51,9 @@ def seed(db,source,limit,exclude):
                 new.append(groups[k].popleft());remaining-=1
                 if not groups[k]:del groups[k]
     if not new and not existing:raise ValueError('No eligible source products remain')
-    with db:db.executemany('INSERT INTO source VALUES(?,?)',[(u,dump(n)) for u,n in new])
+    with db:
+        db.executemany('INSERT INTO source VALUES(?,?)',[(u,dump(n)) for u,n in new])
+        if extend:db.execute("UPDATE config SET v=? WHERE k='v8_snapshot'",(dump(cfg),))
     print(f'SOURCE available={len(fresh)} excluded={len(excluded)} imported_new={len(new)} total={len(existing)+len(new)}',flush=True)
 
 def saved(db,url,pid,stage):
@@ -236,8 +241,12 @@ def export(db,path):
     tmp.replace(path);print('EXPORT '+str(path),flush=True)
 
 def main():
-    p=argparse.ArgumentParser(description='V8 title-only deterministic matching; no AI calls');p.add_argument('--nob-db',default='nob_available.sqlite');p.add_argument('--db',default='dk_catalog_v86.sqlite');p.add_argument('--cache',default='dk_http_cache.sqlite');p.add_argument('--output',default='dk_candidates_v86.xlsx');p.add_argument('--exclude-db',action='append',default=[],help='Exclude all source URLs in an earlier pilot database; repeatable');p.add_argument('--replay-db',action='append',default=[],help='Re-evaluate saved title hits offline; repeat for each prior pilot');p.add_argument('--add-new',type=int,default=0,help='Append this many unseen source URLs to replay; old URLs remain offline');p.add_argument('--limit',type=int,default=20);p.add_argument('--delay',type=float,default=2);p.add_argument('--export-every',type=int,default=0,help='Export periodically; 0 exports only on exit (SQLite commits each product)');p.add_argument('--status',action='store_true');p.add_argument('--export-only',action='store_true');p.add_argument('--seed-only',action='store_true');a=p.parse_args()
+    p=argparse.ArgumentParser(description='V8 title-only deterministic matching; no AI calls');p.add_argument('--nob-db',default='nob_available.sqlite');p.add_argument('--db',default='dk_catalog_v86.sqlite');p.add_argument('--cache',default='dk_http_cache.sqlite');p.add_argument('--output',default='dk_candidates_v86.xlsx');p.add_argument('--exclude-db',action='append',default=[],help='Exclude all source URLs in an earlier pilot database; repeatable');p.add_argument('--replay-db',action='append',default=[],help='Re-evaluate saved title hits offline; repeat for each prior pilot');p.add_argument('--add-new',type=int,default=0,help='Append this many unseen source URLs to replay; old URLs remain offline');p.add_argument('--limit',type=int,default=20);p.add_argument('--extend-to',type=int,default=None,help='Extend an existing same-policy database to this total source count; never redo completed products');p.add_argument('--delay',type=float,default=2);p.add_argument('--export-every',type=int,default=0,help='Export periodically; 0 exports only on exit (SQLite commits each product)');p.add_argument('--status',action='store_true');p.add_argument('--export-only',action='store_true');p.add_argument('--seed-only',action='store_true');a=p.parse_args()
     if a.add_new<0 or (a.add_new and not a.replay_db and not (a.status or a.export_only)) or a.limit<0 or a.delay<1 or a.export_every<0:p.error('Invalid limit/delay/export interval (delay >= 1 second)')
+    if a.extend_to is not None:
+        if a.extend_to<=0 or a.replay_db or a.exclude_db or a.add_new or a.status or a.export_only:
+            p.error('--extend-to requires a positive total and cannot be combined with replay/exclusion/add-new/status/export-only')
+        if not Path(a.db).is_file():p.error('--extend-to requires an existing database')
     paths={Path(x).resolve() for x in (a.nob_db,a.db,a.cache,a.output)}
     if len(paths)!=4 or paths & {Path(x).resolve() for x in a.exclude_db+a.replay_db}:p.error('Source, database, cache, output and exclusions must be separate')
     if (a.status or a.export_only) and not Path(a.db).is_file():p.error('Database does not exist')
@@ -251,7 +260,16 @@ def main():
         if a.status:status(db);return 0
         if a.export_only:export(db,a.output);return 0
         with db:db.execute("INSERT OR IGNORE INTO config VALUES('v8_policy',?)",(POLICY,))
-        if a.replay_db:
+        if a.extend_to is not None:
+            if not prior:raise ValueError('--extend-to requires a same-policy V8 database')
+            existing=db.execute('SELECT count(*) FROM source').fetchone()[0]
+            if a.extend_to<existing:raise ValueError('--extend-to cannot shrink the existing source set')
+            snapshot=db.execute("SELECT v FROM config WHERE k='v8_snapshot'").fetchone()
+            exclusions=json.loads(snapshot[0])['exclude'] if snapshot else []
+            seed(db,a.nob_db,a.extend_to,exclusions,extend=True)
+            total=db.execute('SELECT count(*) FROM source').fetchone()[0]
+            if total<a.extend_to:print(f'WARNING: only {total} eligible sources available of requested {a.extend_to}',flush=True)
+        elif a.replay_db:
             if a.exclude_db:raise ValueError('Replay cannot be combined with exclusions')
             replay_import(db,a.replay_db)
             base_count=db.execute('SELECT count(*) FROM v82_replay_sources').fetchone()[0]
