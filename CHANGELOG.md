@@ -1,5 +1,10 @@
 # Changelog
 
+## V6.1
+- Resolve part brands at collection time, keeping source evidence and conflicting metadata separate.
+- Repair previously collected records offline with a database backup; preserve price and availability.
+- Preserve upstream brand decisions during downstream normalization.
+
 ## V6 — 2026-11-27
 - Read phase-2 `results(url,status,data)` read-only; retain legacy inventory/tasks support.
 - Append newly available URLs to the same V6 DK snapshot, never overwrite prior results.

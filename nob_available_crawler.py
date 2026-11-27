@@ -24,6 +24,69 @@ def utc(): return datetime.now(timezone.utc).isoformat()
 def valid_url(url):
     u=urlparse(url); return u.scheme=='https' and u.hostname in HOSTS and not u.username and not u.password
 
+BRAND_SCHEMA_VERSION = 1
+PART_BRAND_KEYS = {'برند قطعه','برند محصول','برند سازنده','سازنده قطعه','برند','سازنده','نام سازنده','تولید کننده','تولیدکننده'}
+
+def resolve_part_brand(title, specs, manufacturer='', jsonld_brand='', legacy_raw=''):
+    """Never promote vehicle metadata to part brand; preserve provenance."""
+    if isinstance(specs,str):
+        try: specs=json.loads(specs)
+        except (ValueError,TypeError): specs={}
+    specs=specs if isinstance(specs,dict) else {}
+    def key(v): return norm(v).rstrip(':：').strip()
+    vehicle=next((clean(v) for k,v in specs.items() if key(k)=='برند خودرو'),'')
+    model=next((clean(v) for k,v in specs.items() if key(k)=='مدل خودرو'),'')
+    def single(v):
+        if not isinstance(v,str): return ''
+        v=clean(v)
+        return v if v and not re.search(r'[,،;؛]|^\[',v) and norm(v).lower() not in {'نامشخص','متفرقه','unknown','none','-'} else ''
+    vehicle_keys={norm(x).casefold() for x in re.split(r'[,،;؛]',vehicle) if clean(x)}
+    vehicle_keys.add(norm(vehicle).casefold())
+    explicit=[single(v) for k,v in specs.items() if key(k) in PART_BRAND_KEYS]
+    explicit=list(dict.fromkeys(v for v in explicit if v))
+    m=re.search(r'(?:^|\s)برند(?:\s*[:：]\s*|\s+)(.+)$',clean(title))
+    suffix=single(m.group(1)) if m else ''
+    # Explicit brand suffix is stronger than vehicle metadata. Do not infer a
+    # brand from a car name or the old broad-regex value.
+    genuine=re.search(r'\bاصل\s+([^()]+?)\s+([A-Za-z0-9-]*\d[A-Za-z0-9-]*)\s*\(Genuine Parts\)\s*$',norm(title),re.I)
+    branded=single(genuine.group(1)) if genuine else ''
+    brand=''; evidence='unknown'; conflict=False
+    if suffix or branded:
+        brand=suffix or branded; evidence='title_brand_suffix' if suffix else 'title_explicit_genuine_brand'
+        conflict=any(norm(v).casefold()!=norm(brand).casefold() for v in explicit)
+    elif len(explicit)==1: brand=explicit[0]; evidence='explicit_part_spec'
+    elif len(explicit)>1: conflict=True; evidence='conflicting_part_specs'
+    else:
+        candidates=[(single(manufacturer),'manufacturer_markup'),(single(jsonld_brand),'jsonld_brand')]
+        candidates=[(v,e) for v,e in candidates if v and norm(v).casefold() not in vehicle_keys]
+        if candidates:
+            brand,evidence=candidates[0]
+            conflict=any(norm(v).casefold()!=norm(brand).casefold() for v,e in candidates[1:])
+    return dict(brand=brand,brand_raw=legacy_raw,brand_evidence=evidence,
+                brand_conflict=conflict,filter_brand=brand if not conflict else '',
+                vehicle_brand=vehicle,vehicle_model=model,brand_schema_version=BRAND_SCHEMA_VERSION)
+
+def repair_brands(db, db_path):
+    """Upgrade saved rows in one transaction, without re-crawling or changing prices."""
+    changes=[]; counts=Counter()
+    for url,body in db.execute("SELECT url,data FROM results WHERE status!='error'"):
+        d=json.loads(body)
+        if d.get('brand_schema_version')==BRAND_SCHEMA_VERSION: continue
+        fixed=resolve_part_brand(d.get('title',''),d.get('specifications',{}),legacy_raw=d.get('brand_raw',d.get('brand','')))
+        d.update(fixed); changes.append((json.dumps(d,ensure_ascii=False),url))
+        counts['resolved' if fixed['filter_brand'] else 'needs_review']+=1
+    if changes:
+        import tempfile
+        fd,name=tempfile.mkstemp(prefix=Path(db_path).name+'.before-brand-fix-',suffix='.sqlite',dir=Path(db_path).resolve().parent)
+        os.close(fd)
+        backup=sqlite3.connect(name)
+        try: db.backup(backup)
+        finally: backup.close()
+        with db: db.executemany('UPDATE results SET data=? WHERE url=?',changes)
+        print('Backup:',name,flush=True)
+    print('Brand repair:',len(changes),dict(counts),flush=True)
+    return len(changes)
+
 def candidates(path, include_unknown=True):
     wb=load_workbook(path,read_only=True,data_only=True)
     try:
@@ -122,11 +185,9 @@ def parse(html,url,row):
         k=first(li,['.name','.label']); v=first(li,['.value']);
         if k and v: specs[k]=v
     def spec(pattern): return next((v for k,v in specs.items() if re.search(pattern,k,re.I)), '')
-    brand=first(overview,['.manufacturers .value','.manufacturer .value','[itemprop="brand"]']) or spec(r'برند|سازنده')
-    if not brand:
-        b=prod.get('brand'); brand=clean(b.get('name')) if isinstance(b,dict) else clean(b)
-    if not brand:
-        m=re.search(r'\bبرند\s+(.+)$',title); brand=m.group(1).strip() if m else ''
+    manufacturer=first(overview,['.manufacturers .value','.manufacturer .value','[itemprop="brand"]'])
+    b=prod.get('brand'); jsonld_brand=clean(b.get('name')) if isinstance(b,dict) else clean(b)
+    brand_fields=resolve_part_brand(title,specs,manufacturer,jsonld_brand,manufacturer or spec(r'برند|سازنده') or jsonld_brand)
     code=first(overview,['.manufacturer-part-number .value']) or clean(prod.get('mpn')) or spec(r'کد فنی|شماره فنی|کد سازنده|شماره قطعه')
     title_code=''; m=re.search(r'\bکد\s*[:：]?\s*([A-Za-z0-9][A-Za-z0-9./-]{2,})',norm(title));
     if m: title_code=m.group(1)
@@ -147,9 +208,9 @@ def parse(html,url,row):
         src=img.get('data-src') or img.get('src');
         if src: images.append(urljoin(url,src))
     status='available' if stock=='available' and price else 'unavailable' if stock=='unavailable' else 'review'
-    return dict(url=url,title=title,sku=sku or expected,brand=brand,manufacturer_code=code,title_code=title_code,stock=stock,listed_price_toman=price,list_price_toman=old,title_piece_count=qty,price_basis='unknown',piece_price_toman=None,compatibility=compat,warranty=spec(r'گارانتی|ضمانت'),specifications=json.dumps(specs,ensure_ascii=False),description=desc,short_description=short,images='\n'.join(dict.fromkeys(images)),stock_evidence=f'{stock_txt} | JSON-LD: {sorted(statuses)} | active_cart={cart}',price_evidence=price_text,listing_price=row.get('listing_price'),listing_stock=row.get('listing_stock'),categories=row.get('categories'),checked_at=utc(),status=status,error='')
+    return dict(url=url,title=title,sku=sku or expected,**brand_fields,manufacturer_code=code,title_code=title_code,stock=stock,listed_price_toman=price,list_price_toman=old,title_piece_count=qty,price_basis='unknown',piece_price_toman=None,compatibility=compat,warranty=spec(r'گارانتی|ضمانت'),specifications=json.dumps(specs,ensure_ascii=False),description=desc,short_description=short,images='\n'.join(dict.fromkeys(images)),stock_evidence=f'{stock_txt} | JSON-LD: {sorted(statuses)} | active_cart={cart}',price_evidence=price_text,listing_price=row.get('listing_price'),listing_stock=row.get('listing_stock'),categories=row.get('categories'),checked_at=utc(),status=status,error='')
 
-FIELDS=['url','title','sku','brand','manufacturer_code','title_code','stock','listed_price_toman','list_price_toman','title_piece_count','price_basis','piece_price_toman','compatibility','warranty','specifications','description','short_description','images','stock_evidence','price_evidence','listing_price','listing_stock','categories','checked_at','status','error']
+FIELDS=['url','title','sku','brand','brand_raw','brand_evidence','brand_conflict','filter_brand','vehicle_brand','vehicle_model','brand_schema_version','manufacturer_code','title_code','stock','listed_price_toman','list_price_toman','title_piece_count','price_basis','piece_price_toman','compatibility','warranty','specifications','description','short_description','images','stock_evidence','price_evidence','listing_price','listing_stock','categories','checked_at','status','error']
 def export(db,path,urls):
     wb=Workbook(); summary=wb.active; summary.title='Summary'; summary.append(['status','count']); counts=Counter()
     sheets={k:wb.create_sheet(v) for k,v in [('available','Available'),('review','Needs_review'),('unavailable','Unavailable'),('error','Errors')]}
@@ -173,11 +234,16 @@ def export(db,path,urls):
     tmp=Path(path).with_suffix('.tmp.xlsx'); wb.save(tmp); os.replace(tmp,path)
 
 def main():
-    p=argparse.ArgumentParser(); p.add_argument('--input',default='nob_catalog.xlsx'); p.add_argument('--output',default='nob_available.xlsx'); p.add_argument('--db',default='nob_available.sqlite'); p.add_argument('--delay',type=float,default=1.5); p.add_argument('--limit',type=int); p.add_argument('--priced-only',action='store_true'); p.add_argument('--retry-errors',action='store_true'); p.add_argument('--dry-run',action='store_true'); args=p.parse_args()
+    p=argparse.ArgumentParser(); p.add_argument('--input',default='nob_catalog.xlsx'); p.add_argument('--output',default='nob_available.xlsx'); p.add_argument('--db',default='nob_available.sqlite'); p.add_argument('--delay',type=float,default=1.5); p.add_argument('--limit',type=int); p.add_argument('--priced-only',action='store_true'); p.add_argument('--retry-errors',action='store_true'); p.add_argument('--dry-run',action='store_true'); p.add_argument('--repair-brands',action='store_true',help='Repair saved brands offline, back up database, regenerate Excel and exit'); args=p.parse_args()
     rows,counts=candidates(args.input,not args.priced_only); print('Listing:',dict(counts),'Candidates:',len(rows),flush=True)
     if args.dry_run: return
     if Path(args.input).resolve()==Path(args.output).resolve(): p.error('Output must differ from input')
     urls={r['url'] for r in rows}; db=sqlite3.connect(args.db); db.execute('CREATE TABLE IF NOT EXISTS results(url TEXT PRIMARY KEY,status TEXT NOT NULL,data TEXT NOT NULL)'); db.commit()
+    repair_brands(db,args.db)
+    if args.repair_brands:
+        try: export(db,args.output,urls)
+        finally: db.close()
+        print('Output:',args.output,flush=True); return
     saved=dict(db.execute('SELECT url,status FROM results')); todo=[r for r in rows if r['url'] not in saved or (args.retry_errors and saved[r['url']]=='error')]
     if args.limit is not None: todo=todo[:max(0,args.limit)]
     session=requests.Session(); session.headers.update({'User-Agent':'NobCatalogResearch/1.0','Accept-Language':'fa-IR,fa;q=0.9,en;q=0.5'}); session.mount('https://',HTTPAdapter(max_retries=Retry(total=2,backoff_factor=2,status_forcelist=[429,500,502,503,504],respect_retry_after_header=True,allowed_methods=['GET'],raise_on_status=False)))

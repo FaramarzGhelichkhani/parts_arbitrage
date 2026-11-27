@@ -25,10 +25,17 @@ def clean_brand(v):
 
 def normalize(n):
     n=dict(n); specs=specs_dict(n.get('specifications')); title=str(n.get('title') or '')
-    raw=clean_brand(n.get('brand')); n['brand_raw']=n.get('brand'); n['compatibility_raw']=n.get('compatibility')
+    raw=clean_brand(n.get('brand')); n.setdefault('brand_raw',n.get('brand')); n['compatibility_raw']=n.get('compatibility')
     vehicle_brand=next((str(v) for k,v in specs.items() if norm(k)=='برند خودرو'),'')
     vehicle_model=next((str(v) for k,v in specs.items() if norm(k)=='مدل خودرو'),'')
     n['vehicle_brand']=vehicle_brand; n['vehicle_model']=vehicle_model
+    if n.get('brand_schema_version')==1:
+        # Upstream has resolved the part brand; never undo its conflict guard.
+        if vehicle_model:n['compatibility']=vehicle_model
+        elif vehicle_brand and norm(n.get('compatibility'))==norm(vehicle_brand):n['compatibility']=''
+        if n.get('brand_conflict'):n['filter_brand']=''
+        if not n.get('price_basis'):n['price_basis']='unknown'
+        return n
     explicit=re.split(r'\s+برند\s*[:：]?\s+',title)
     brand=''; evidence='unknown'
     if len(explicit)>1 and explicit[-1].strip():brand=explicit[-1].strip(); evidence='title_brand_suffix'
