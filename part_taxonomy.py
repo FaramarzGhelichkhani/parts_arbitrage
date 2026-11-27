@@ -140,6 +140,9 @@ TYPES['bump_stop'].remove('ضربه گیر')
 # Full assembly stated explicitly in the title, not a mere compatibility phrase.
 
 
+from catalog_taxonomy import extend
+extend(TYPES)
+
 def taxonomy_norm(value):
     return norm(value).replace('آ','ا')
 
@@ -164,6 +167,8 @@ def classify(title):
     m=_PATTERN.match(t)
     if not m:return None,None
     a=m[1];kind=_alias_map[a]
+    if kind=='brake_booster' and re.search(r'\bبا پمپ\b',t):
+        return 'brake_booster_master_assembly',a+' + با پمپ'
     if kind=='fan_motor' and re.search(r'\bبا\s+پروانه\b',t) and ('دیاق' in t or 'قاب' in t or 'کامل' in t):
         return 'fan_assembly',a+' + با پروانه'
     return kind,a

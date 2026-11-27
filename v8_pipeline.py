@@ -10,7 +10,7 @@ from dk_search_pilot import setup as pilot_setup,Audit,search,price_stats,status
 from product_matcher import evaluate,dk_specs
 from part_taxonomy import classify
 
-POLICY='v8.3-catalog-taxonomy-title-top5'
+POLICY='v8.4-full-catalog-taxonomy-title-top5'
 SCOPE='First five organic results only; not evidence of absence across the marketplace.'
 
 def setup(db):
@@ -236,7 +236,7 @@ def export(db,path):
     tmp.replace(path);print('EXPORT '+str(path),flush=True)
 
 def main():
-    p=argparse.ArgumentParser(description='V8 title-only deterministic matching; no AI calls');p.add_argument('--nob-db',default='nob_available.sqlite');p.add_argument('--db',default='dk_catalog_v83.sqlite');p.add_argument('--cache',default='dk_http_cache.sqlite');p.add_argument('--output',default='dk_candidates_v83.xlsx');p.add_argument('--exclude-db',action='append',default=[],help='Exclude all source URLs in an earlier pilot database; repeatable');p.add_argument('--replay-db',action='append',default=[],help='Re-evaluate saved title hits offline; repeat for each prior pilot');p.add_argument('--add-new',type=int,default=0,help='Append this many unseen source URLs to replay; old URLs remain offline');p.add_argument('--limit',type=int,default=20);p.add_argument('--delay',type=float,default=2);p.add_argument('--export-every',type=int,default=1);p.add_argument('--status',action='store_true');p.add_argument('--export-only',action='store_true');p.add_argument('--seed-only',action='store_true');a=p.parse_args()
+    p=argparse.ArgumentParser(description='V8 title-only deterministic matching; no AI calls');p.add_argument('--nob-db',default='nob_available.sqlite');p.add_argument('--db',default='dk_catalog_v84.sqlite');p.add_argument('--cache',default='dk_http_cache.sqlite');p.add_argument('--output',default='dk_candidates_v84.xlsx');p.add_argument('--exclude-db',action='append',default=[],help='Exclude all source URLs in an earlier pilot database; repeatable');p.add_argument('--replay-db',action='append',default=[],help='Re-evaluate saved title hits offline; repeat for each prior pilot');p.add_argument('--add-new',type=int,default=0,help='Append this many unseen source URLs to replay; old URLs remain offline');p.add_argument('--limit',type=int,default=20);p.add_argument('--delay',type=float,default=2);p.add_argument('--export-every',type=int,default=1);p.add_argument('--status',action='store_true');p.add_argument('--export-only',action='store_true');p.add_argument('--seed-only',action='store_true');a=p.parse_args()
     if a.add_new<0 or (a.add_new and not a.replay_db and not (a.status or a.export_only)) or a.limit<0 or a.delay<1 or a.export_every<0:p.error('Invalid limit/delay/export interval (delay >= 1 second)')
     paths={Path(x).resolve() for x in (a.nob_db,a.db,a.cache,a.output)}
     if len(paths)!=4 or paths & {Path(x).resolve() for x in a.exclude_db+a.replay_db}:p.error('Source, database, cache, output and exclusions must be separate')

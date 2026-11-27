@@ -1,5 +1,12 @@
 # Changelog
 
+## V8.4 (full catalog taxonomy)
+- Extend leading component aliases from all 11,781 unique URLs in the supplied catalog snapshot, regardless of listing stock; 531 defined types, 513 observed in that snapshot. All supplied titles classified (coverage, not certified classification accuracy).
+- Keep components, repair kits and assemblies distinct; retain unknown for ambiguous future titles rather than forcing a match.
+- Put full-catalog additions in `catalog_taxonomy.py`; use the existing shared classifier for both stores. No SKU or title lookup table and no raw catalog data committed.
+- Keep manufacturer-scoped identity, no-code acceptance requirements, search depth, pricing and request policy unchanged.
+- New decision database required for offline replay. 71 offline regression tests passed.
+
 ## V8.3 (taxonomy)
 - Expand the component taxonomy using all 1,000 available catalog titles and saved marketplace title variants.
 - Extract type matching into `part_taxonomy.py`, using the longest explicit leading alias rather than matching embedded accessory names.
