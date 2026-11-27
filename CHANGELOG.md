@@ -90,3 +90,9 @@
 - Normalize Crouse/Crouse+ brand labels; generic/missing DK brand may be corroborated by manufacturer name in the title, not a model/design mention. Record brand evidence source; do not override a distinct non-generic brand.
 - Remove extra shared-feature requirement for a known component with matching brand and fitment. Repair/standard bearing grade audit-only. Preserve explicit technical contradictions and separate package comparability.
 - Add Identity_only sheet and optional --fill-missing-details for promising saved search candidates. Preserve top-five search, first accepted candidate, resume, no extra requests merely to price alternatives. No cross-SKU identity propagation.
+
+## 8.8
+
+- Permanent catalog defaults: `dk_catalog.sqlite` and `dk_catalog.xlsx`; default network delay 1 second. `--adopt-db` uses SQLite online backup to copy an existing V8 database with its committed WAL data, preserving the original file.
+- `--rematch-unmatched` and `--rematch-all` queue stale-policy results only, archive replaced results/decisions/alternatives, and retain raw data and previous valid matches. Policy version is recorded per completed result and exported. Existing catalog upgrades get a SQLite backup. Repeating the same command resumes without reprocessing completed current-policy results.
+- Combine rematch with `--extend-to N` to append unseen products after rematching queued old products. Stored searches never repeat; `--fill-missing-details` is opt-in. Match rules unchanged from 8.7. Print aggregate status every 50 products rather than per product; Excel exports at exit.
