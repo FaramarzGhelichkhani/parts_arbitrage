@@ -1,5 +1,13 @@
 # Changelog
 
+## V8.3 (taxonomy)
+- Expand the component taxonomy using all 1,000 available catalog titles and saved marketplace title variants.
+- Extract type matching into `part_taxonomy.py`, using the longest explicit leading alias rather than matching embedded accessory names.
+- Separate components, assemblies, accessories and kits; do not infer a type for ambiguous or unseen labels.
+- Export source/target type and matched alias for auditing.
+- Keep identity, manufacturer-scoped codes, pricing, five-result search and request policies unchanged. New families do not automatically qualify for code-less acceptance.
+- Require a new decision database when replaying earlier runs.
+
 ## V8.2
 - Add component-family identity rules, scoped to matching manufacturer, vehicle compatibility, technical configuration and pack evidence.
 - Correct whole-word set detection and distinguish explicit alloy, lens, pump, fan, mounting and dimensional evidence; retain uncertain brands and target-only versions for review.

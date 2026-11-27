@@ -7,38 +7,11 @@ from brand_filter import key,keys,resolve_ids,ALIASES
 from nob_source import specs_dict
 import vehicle_filter as vf
 
-# Specific components precede broader families. Do not equate complete units and components.
-TYPES={
- 'spark_plug':['شمع موتور','شمع خودرو','شمع'], 'spark_wire':['وایر شمع','وایر موتور','وایر'],
- 'fan_motor':['موتور فن','موتور پروانه فن'],'fan_blade':['پروانه فن','پروانه خنک کننده'],'fan_assembly':['مجموعه فن','فن کامل','فن رادیاتور'],
- 'injector_clip':['خار سوزن انژکتور','خار فلزی قفل سوزن انژکتور','خار فلزی سوزن انژکتور','خار انژکتور'],'injector':['سوزن انژکتور','انژکتور'],
- 'fuel_pump_motor':['مغزی پمپ بنزین','موتور پمپ بنزین'],'fuel_pump':['پمپ بنزین','پمپ سوخت'],'fuel_cap':['درب باک','درپوش باک','در باک'],'fuel_door_handle':['دستگیره درب باک','دستگیره در باک'],'wire_terminal':['وایرشو','سرسیم'],'fuel_tank_bolt':['پیچ باک','پیچ مخزن سوخت'],
- 'stepper':['استپر موتور','استپر دریچه گاز','استپر'],'map_sensor':['سنسور مپ','سنسور فشار منیفولد'],
- 'roller_bearing':['رولبرینگ'],'ball_bearing':['بلبرینگ'],'gearbox_guide':['قیفی گیربکس','قیفی بلبرینگ کلاچ','قیفی کلاچ'],
- 'stabilizer_link':['سیبک تعادل','سیبک میل موجگیر','میل موجگیر'],'steering_joint':['سیبک فرمان','سیبک چپقی فرمان','سیبک مفصل فرمان'],'ball_joint':['سیبک طبق','سیبک زیر کمک'],
- 'fog_light':['چراغ مه شکن','مه شکن','چراغ مهشکن'],'headlight':['چراغ جلو','چراغ اصلی جلو'],'taillight':['چراغ عقب','چراغ خطر عقب'],
- 'belt':['تسمه دینام و کولر','تسمه دینام','تسمه کمپرسور کولر','تسمه کولر','تسمه'],'timing_belt':['تسمه تایم','تسمه تایمینگ'],
- 'window_motor':['موتور شیشه بالابر','موتور شیشه بالا بر'],'window_regulator':['شیشه بالابر','شیشه بالا بر','مکانیزم شیشه بالابر'],
- 'throttle_cable':['کابل گاز','کابل سیم گاز','سیم گاز'],'clutch_cable':['کابل کلاچ','سیم کلاچ'],'bump_stop':['ضربه گیر قارچی','ضربه گیر ستاره ای','ضربه گیر کمک فنر','ضربه گیر'], 'bearing_set':['ست یاتاقانهای','ست یاتاقان ها','ست یاتاقان','یاتاقان ثابت','یاتاقان متحرک','یاتاقان'],
- 'engine_mount':['دسته موتور'],'head_gasket':['واشر سرسیلندر','واشر سر سیلندر'],'brake_disc':['دیسک ترمز','دیسک چرخ'],
- 'brake_pad':['لنت ترمز','لنت'],'brake_shoe':['لنت کفشکی','کفشک ترمز'],'speed_sensor':['سنسور سرعت','سنسور کیلومتر'],
- 'oil_filter':['فیلتر روغن'],'air_filter':['فیلتر هوا'],'fuel_filter':['فیلتر بنزین'],'cabin_filter':['فیلتر کابین'],
- 'shock':['کمک فنر'],'spring':['فنر لول'],'radiator':['رادیاتور آب','رادیاتور'],'thermostat':['ترموستات'],'water_pump':['واتر پمپ','پمپ آب'],
- 'alternator':['دینام'],'starter':['استارت خودرو','استارت'],'coil':['کوئل','کویل'],'oxygen_sensor':['سنسور اکسیژن'],
- 'clutch_kit':['دیسک و صفحه','کیت کلاچ'],'clutch_disc':['صفحه کلاچ'],'clutch_release':['بلبرینگ کلاچ'],
- 'mirror':['آینه بغل','آینه جانبی'],'wiper':['تیغه برف پاک کن','تیغه برف پاککن'],'bleed_screw':['پیچ هواگیری','پیچ هوا گیر'],
-}
-TYPE_PATTERNS=sorted([(norm(a),k) for k,aa in TYPES.items() for a in aa],key=lambda x:-len(x[0]))
+from part_taxonomy import TYPES, TYPE_PATTERNS, typ
+
+
 def words(s):return norm(s).replace('آ','ا')
 def contains(text,term):return bool(term and re.search(r'(?<!\w)'+re.escape(term)+r'(?!\w)',text))
-def typ(t):
-    t=norm(t)
-    # Product type is normally at the front. Avoid an accessory mentioned later.
-    found=[]
-    for a,k in TYPE_PATTERNS:
-        m=re.search(r'(?<!\w)'+re.escape(a)+r'(?!\w)',t)
-        if m and m.start()<=24:found.append((m.start(),-len(a),k))
-    return min(found)[2] if found else None
 
 def dk_specs(p):
     x=p.get('specifications') or []
