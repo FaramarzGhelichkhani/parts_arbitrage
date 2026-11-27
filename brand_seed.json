@@ -1,0 +1,800 @@
+[
+  {
+    "id": 6333,
+    "title_fa": "آترون",
+    "title_en": "Atron",
+    "code": "atron"
+  },
+  {
+    "id": 16103,
+    "title_fa": "آراد مکث",
+    "title_en": "ARAD MAX",
+    "code": "arad-max"
+  },
+  {
+    "id": 47262,
+    "title_fa": "آرامیداس",
+    "title_en": "aramidas",
+    "code": "aramidas"
+  },
+  {
+    "id": 41310,
+    "title_fa": "آراکس یدک",
+    "title_en": "Arax Yadak",
+    "code": "arax-yadak"
+  },
+  {
+    "id": 44400,
+    "title_fa": "آرتامیس",
+    "title_en": "artamis",
+    "code": "artamis"
+  },
+  {
+    "id": 48936,
+    "title_fa": "آسیدات",
+    "title_en": "Asidat",
+    "code": "asidat-tc"
+  },
+  {
+    "id": 40798,
+    "title_fa": "آفورتیس",
+    "title_en": "Afortis",
+    "code": "afortis"
+  },
+  {
+    "id": 33279,
+    "title_fa": "آکاپارت",
+    "title_en": "AKAPART",
+    "code": "akapart"
+  },
+  {
+    "id": 39976,
+    "title_fa": "آی آر امکو",
+    "title_en": "IREMCO",
+    "code": "iremco"
+  },
+  {
+    "id": 33135,
+    "title_fa": "آی پی ان سی",
+    "title_en": "IPNC",
+    "code": "ipnc"
+  },
+  {
+    "id": 51387,
+    "title_fa": "آیریک تک",
+    "title_en": "Ayriktak",
+    "code": "ayriktak"
+  },
+  {
+    "id": 3081,
+    "title_fa": "آیسر",
+    "title_en": "Icer",
+    "code": "icer"
+  },
+  {
+    "id": 15532,
+    "title_fa": "اتحاد طلایی آسیا",
+    "title_en": "Asian Golden Unity",
+    "code": "asian-golden-unity"
+  },
+  {
+    "id": 12868,
+    "title_fa": "اتوفیکس",
+    "title_en": "autofix",
+    "code": "autofix"
+  },
+  {
+    "id": 43032,
+    "title_fa": "اتوکارن",
+    "title_en": "autocaren",
+    "code": "autocaren"
+  },
+  {
+    "id": 3894,
+    "title_fa": "اس ان آر",
+    "title_en": "SNR",
+    "code": "snr"
+  },
+  {
+    "id": 54568,
+    "title_fa": "استدی",
+    "title_en": "Steady",
+    "code": "steady"
+  },
+  {
+    "id": 20434,
+    "title_fa": "اس‌فورتی",
+    "title_en": "S4t",
+    "code": "s4t"
+  },
+  {
+    "id": 13454,
+    "title_fa": "اف آ گ",
+    "title_en": "FAG",
+    "code": "fag"
+  },
+  {
+    "id": 21976,
+    "title_fa": "اف ان بی",
+    "title_en": "FNB",
+    "code": "fnb"
+  },
+  {
+    "id": 23786,
+    "title_fa": "اف بی ال",
+    "title_en": "FBL",
+    "code": "fbl"
+  },
+  {
+    "id": 23566,
+    "title_fa": "الدورا",
+    "title_en": "Eldora",
+    "code": "eldora"
+  },
+  {
+    "id": 13062,
+    "title_fa": "الماس",
+    "title_en": "Almas",
+    "code": "almas"
+  },
+  {
+    "id": 2570,
+    "title_fa": "المپیا",
+    "title_en": "Olympia",
+    "code": "olympia"
+  },
+  {
+    "id": 55804,
+    "title_fa": "النزه",
+    "title_en": "Elenzeh",
+    "code": "elenzeh-tc"
+  },
+  {
+    "id": 35163,
+    "title_fa": "الیتک پارت",
+    "title_en": "ELITECH PART",
+    "code": "elitech-part"
+  },
+  {
+    "id": 50729,
+    "title_fa": "الیجیبل",
+    "title_en": "eligible",
+    "code": "eligible"
+  },
+  {
+    "id": 20799,
+    "title_fa": "الیک",
+    "title_en": "elic",
+    "code": "elic"
+  },
+  {
+    "id": 3708,
+    "title_fa": "الیگ",
+    "title_en": "Elig",
+    "code": "elig"
+  },
+  {
+    "id": 54452,
+    "title_fa": "ام اچ کو",
+    "title_en": "MHCO",
+    "code": "mhco"
+  },
+  {
+    "id": 21199,
+    "title_fa": "امکو",
+    "title_en": "m.co",
+    "code": "mco"
+  },
+  {
+    "id": 3792,
+    "title_fa": "امیرنیا",
+    "title_en": "Amirnia",
+    "code": "amirnia"
+  },
+  {
+    "id": 13647,
+    "title_fa": "ان تی کی",
+    "title_en": "NTK",
+    "code": "ntk"
+  },
+  {
+    "id": 2712,
+    "title_fa": "ایران خودرو",
+    "title_en": "IKCO",
+    "code": "ikco"
+  },
+  {
+    "id": 15548,
+    "title_fa": "ایساکو",
+    "title_en": "ISACO",
+    "code": "isaco"
+  },
+  {
+    "id": 35215,
+    "title_fa": "ایسر",
+    "title_en": "acer",
+    "code": "acer-fa"
+  },
+  {
+    "id": 23582,
+    "title_fa": "بالتین",
+    "title_en": "Baltin",
+    "code": "baltin"
+  },
+  {
+    "id": 21430,
+    "title_fa": "بس کیو",
+    "title_en": "BESQ",
+    "code": "besq"
+  },
+  {
+    "id": 56455,
+    "title_fa": "بست کیو",
+    "title_en": "BEST Q",
+    "code": "best-q"
+  },
+  {
+    "id": 40779,
+    "title_fa": "تاشکین",
+    "title_en": "TASHKIN",
+    "code": "tashkin"
+  },
+  {
+    "id": 6867,
+    "title_fa": "تام",
+    "title_en": "Tam",
+    "code": "tam"
+  },
+  {
+    "id": 51506,
+    "title_fa": "ترمزسازان جشنواره",
+    "title_en": "Tormoz sazan jashnvareh",
+    "code": "tormoz-sazan-jashnvareh"
+  },
+  {
+    "id": 17760,
+    "title_fa": "تک لایت",
+    "title_en": "TAK LIGHT",
+    "code": "tak-light"
+  },
+  {
+    "id": 9564,
+    "title_fa": "تکستار",
+    "title_en": "textar",
+    "code": "textar"
+  },
+  {
+    "id": 14551,
+    "title_fa": "جمع ساز",
+    "title_en": "Jamsaz",
+    "code": "jamsaz"
+  },
+  {
+    "id": 47217,
+    "title_fa": "جنیون پارتس",
+    "title_en": "GenuineParts",
+    "code": "genuine-parts"
+  },
+  {
+    "id": 14725,
+    "title_fa": "جهان لنت کاشان",
+    "title_en": "jahan lent kashan",
+    "code": "jahan-lent-kashan"
+  },
+  {
+    "id": 29673,
+    "title_fa": "جهان پارت آریا",
+    "title_en": "Jahan Part Arya",
+    "code": "jahan-part-arya"
+  },
+  {
+    "id": 20361,
+    "title_fa": "جونیوس بریک",
+    "title_en": "junius brake",
+    "code": "junius-brake"
+  },
+  {
+    "id": 36462,
+    "title_fa": "جی آی اس پی",
+    "title_en": "gisp",
+    "code": "gisp"
+  },
+  {
+    "id": 47077,
+    "title_fa": "دیاکو",
+    "title_en": "Diaco",
+    "code": "diaco-sa"
+  },
+  {
+    "id": 4996,
+    "title_fa": "دیجی یدک",
+    "title_en": "DGyadak",
+    "code": "dgyadak"
+  },
+  {
+    "id": 50646,
+    "title_fa": "دیسکی لنت 1905",
+    "title_en": "Discy Lent 1905",
+    "code": "discy-lent-1905"
+  },
+  {
+    "id": 35083,
+    "title_fa": "دینا پارت",
+    "title_en": "dina part",
+    "code": "dina-part"
+  },
+  {
+    "id": 7268,
+    "title_fa": "رایکام",
+    "title_en": "Raicam",
+    "code": "raicam"
+  },
+  {
+    "id": 45425,
+    "title_fa": "رفیع نیا",
+    "title_en": "rafeenia",
+    "code": "rafeenia"
+  },
+  {
+    "id": 2725,
+    "title_fa": "رنو",
+    "title_en": "Renault",
+    "code": "renault"
+  },
+  {
+    "id": 21239,
+    "title_fa": "روئین لنت",
+    "title_en": "roein lent",
+    "code": "roein-lent"
+  },
+  {
+    "id": 9788,
+    "title_fa": "رویال اسپرت",
+    "title_en": "Royal Sport",
+    "code": "royal-sport"
+  },
+  {
+    "id": 37344,
+    "title_fa": "رگتی",
+    "title_en": "regeti",
+    "code": "regeti"
+  },
+  {
+    "id": 32077,
+    "title_fa": "ریکو",
+    "title_en": "Reeco",
+    "code": "reeco"
+  },
+  {
+    "id": 42332,
+    "title_fa": "زرین لنت سران",
+    "title_en": "Zarin Lent Saran",
+    "code": "zarin-lent-saran"
+  },
+  {
+    "id": 30245,
+    "title_fa": "زوتی",
+    "title_en": "Zotye",
+    "code": "zotye"
+  },
+  {
+    "id": 31540,
+    "title_fa": "زیمرمن",
+    "title_en": "Zimmermann",
+    "code": "zimmermann"
+  },
+  {
+    "id": 22981,
+    "title_fa": "ساتریک",
+    "title_en": "SATRIK",
+    "code": "satrik"
+  },
+  {
+    "id": 22754,
+    "title_fa": "سام کار سی بی سی",
+    "title_en": "Sam car cbc",
+    "code": "sam-car-cbc"
+  },
+  {
+    "id": 20090,
+    "title_fa": "سروش صنعت",
+    "title_en": "Soroush Sanat",
+    "code": "soroush-sanat"
+  },
+  {
+    "id": 3088,
+    "title_fa": "سرکان",
+    "title_en": "Serkan",
+    "code": "serkan"
+  },
+  {
+    "id": 23043,
+    "title_fa": "سوخت آما",
+    "title_en": "sookht ama",
+    "code": "sookhtama"
+  },
+  {
+    "id": 6500,
+    "title_fa": "سکو",
+    "title_en": "SECO",
+    "code": "seco"
+  },
+  {
+    "id": 13838,
+    "title_fa": "شرکت تولیدی قطعات جلوبندی خودرو ایران لاهیجان",
+    "title_en": "Iran Lahijan automotive steering & suspension parts production corporation",
+    "code": "iran-automotive-steering-suspension-parts-production-corporation"
+  },
+  {
+    "id": 29972,
+    "title_fa": "عظام",
+    "title_en": "ezam",
+    "code": "ezam"
+  },
+  {
+    "id": 14270,
+    "title_fa": "فرانتک",
+    "title_en": "Frantec",
+    "code": "frantec"
+  },
+  {
+    "id": 13786,
+    "title_fa": "فرانکو",
+    "title_en": "Franco",
+    "code": "franco"
+  },
+  {
+    "id": 30058,
+    "title_fa": "فطرس",
+    "title_en": "fotros",
+    "code": "fotros-pc"
+  },
+  {
+    "id": 7223,
+    "title_fa": "فورس",
+    "title_en": "Force",
+    "code": "force"
+  },
+  {
+    "id": 37903,
+    "title_fa": "فیلتر نوآوران",
+    "title_en": "Noavaran Filter",
+    "code": "noavaran-filter"
+  },
+  {
+    "id": 8201,
+    "title_fa": "لاستیک گیلان",
+    "title_en": "Gilan Rubber",
+    "code": "gilan-rubber"
+  },
+  {
+    "id": 3139,
+    "title_fa": "لنت پارس",
+    "title_en": "Pars Lent",
+    "code": "pars-lent"
+  },
+  {
+    "id": 30293,
+    "title_fa": "لومار",
+    "title_en": "Loomar",
+    "code": "loomar"
+  },
+  {
+    "id": 11836,
+    "title_fa": "لیا لنت",
+    "title_en": "LIA LENT",
+    "code": "lia-lent"
+  },
+  {
+    "id": 719,
+    "title_fa": "متفرقه",
+    "title_en": "Miscellaneous",
+    "code": "miscellaneous"
+  },
+  {
+    "id": 17798,
+    "title_fa": "مدرن تندیس",
+    "title_en": "MODERN TANDIS",
+    "code": "modern-tandis"
+  },
+  {
+    "id": 11675,
+    "title_fa": "هانتر",
+    "title_en": "HUNTER",
+    "code": "hunter-tc"
+  },
+  {
+    "id": 11141,
+    "title_fa": "هانتر",
+    "title_en": "hunter",
+    "code": "hunter"
+  },
+  {
+    "id": 31766,
+    "title_fa": "هاک بریک",
+    "title_en": "HAWK BRAKE",
+    "code": "hawk-brake"
+  },
+  {
+    "id": 16152,
+    "title_fa": "های لنت",
+    "title_en": "High Lent",
+    "code": "high-lent"
+  },
+  {
+    "id": 3579,
+    "title_fa": "های-کیو",
+    "title_en": "Hi-Q",
+    "code": "hi-q"
+  },
+  {
+    "id": 37063,
+    "title_fa": "هرینگتون",
+    "title_en": "Harrington",
+    "code": "harrington"
+  },
+  {
+    "id": 48589,
+    "title_fa": "هیرکان پارت",
+    "title_en": "hirkan part",
+    "code": "hirkan-part"
+  },
+  {
+    "id": 31467,
+    "title_fa": "وارون",
+    "title_en": "VARUN",
+    "code": "varun"
+  },
+  {
+    "id": 5081,
+    "title_fa": "والئو",
+    "title_en": "valeo",
+    "code": "valeo"
+  },
+  {
+    "id": 21396,
+    "title_fa": "وای جی پی",
+    "title_en": "YGP",
+    "code": "ygp"
+  },
+  {
+    "id": 42470,
+    "title_fa": "وایت لاین",
+    "title_en": "whiteline",
+    "code": "whiteline"
+  },
+  {
+    "id": 22491,
+    "title_fa": "وایت لیون",
+    "title_en": "WHITE LION",
+    "code": "white-lion"
+  },
+  {
+    "id": 15945,
+    "title_fa": "وجودی",
+    "title_en": "vojoudi",
+    "code": "vojoudi"
+  },
+  {
+    "id": 57687,
+    "title_fa": "وکو",
+    "title_en": "Veco",
+    "code": "veco-tc"
+  },
+  {
+    "id": 42211,
+    "title_fa": "پارس آذر",
+    "title_en": "PARS AZAR",
+    "code": "pars-azar"
+  },
+  {
+    "id": 13163,
+    "title_fa": "پارس شیمی",
+    "title_en": "parschem",
+    "code": "parschem"
+  },
+  {
+    "id": 8145,
+    "title_fa": "پاسیکو",
+    "title_en": "PASYCO",
+    "code": "pasyco"
+  },
+  {
+    "id": 3136,
+    "title_fa": "پرفلاکس",
+    "title_en": "Purflux",
+    "code": "purflux"
+  },
+  {
+    "id": 41443,
+    "title_fa": "پیشرو صنعت امیر سهند",
+    "title_en": "pishro sanat amir sahand",
+    "code": "pishro-sanat-amir-sahand"
+  },
+  {
+    "id": 38950,
+    "title_fa": "چکاد",
+    "title_en": "Chekad",
+    "code": "chekad"
+  },
+  {
+    "id": 30474,
+    "title_fa": "چیکال",
+    "title_en": "chikal",
+    "code": "chikal"
+  },
+  {
+    "id": 16193,
+    "title_fa": "کابل خودرو سبزوار",
+    "title_en": "sabzewar khodro cabl",
+    "code": "sabzewar-khodro-cabl"
+  },
+  {
+    "id": 34833,
+    "title_fa": "کاردینال",
+    "title_en": "Cardinal",
+    "code": "cardinal"
+  },
+  {
+    "id": 2446,
+    "title_fa": "کاسپین",
+    "title_en": "Caspian",
+    "code": "caspian"
+  },
+  {
+    "id": 41427,
+    "title_fa": "کاسپین",
+    "title_en": "caspian-tc",
+    "code": "caspian-tc"
+  },
+  {
+    "id": 15550,
+    "title_fa": "کروز پلاس",
+    "title_en": "crouse Plus",
+    "code": "crouse"
+  },
+  {
+    "id": 15669,
+    "title_fa": "کوکلان",
+    "title_en": "kouklan",
+    "code": "kouklan"
+  },
+  {
+    "id": 48272,
+    "title_fa": "کویین چیان",
+    "title_en": "QUENCH CHIAN",
+    "code": "quench-chian"
+  },
+  {
+    "id": 52102,
+    "title_fa": "کَوه ",
+    "title_en": "KAWE",
+    "code": "kawe-tc"
+  },
+  {
+    "id": 49276,
+    "title_fa": "کی اچ اف",
+    "title_en": "KHF",
+    "code": "khf"
+  },
+  {
+    "id": 17908,
+    "title_fa": "کی دی اس",
+    "title_en": "KDS",
+    "code": "kds-tc"
+  },
+  {
+    "id": 2717,
+    "title_fa": "کیا",
+    "title_en": "Kia",
+    "code": "kia"
+  },
+  {
+    "id": 54569,
+    "title_fa": "کیهان پارسا",
+    "title_en": "keyhanparsa",
+    "code": "keyhanparsa"
+  },
+  {
+    "id": 3821,
+    "title_fa": "گتس",
+    "title_en": "Gates",
+    "code": "gates"
+  },
+  {
+    "id": 53511,
+    "title_fa": "گروتک",
+    "title_en": "GEROTEC",
+    "code": "gerotec"
+  },
+  {
+    "id": 52316,
+    "title_fa": "گروه صنعتی امکو",
+    "title_en": "m.co industrial group",
+    "code": "mco-industrial-group"
+  },
+  {
+    "id": 21233,
+    "title_fa": "گروه پژوهش صنعت مدرن",
+    "title_en": "Modern industry research group",
+    "code": "modern-industry-research-group"
+  },
+  {
+    "id": 20738,
+    "title_fa": "یدک چی",
+    "title_en": "YADAKCHI",
+    "code": "yadakchi"
+  },
+  {
+    "id": 32012,
+    "title_fa": "یو ال تی",
+    "title_en": "ULT",
+    "code": "ult"
+  },
+  {
+    "id": 57636,
+    "title_fa": "ان جی کی",
+    "title_en": "NGK",
+    "code": "ngk-tc"
+  },
+  {
+    "id": 7667,
+    "title_fa": "ان جی",
+    "title_en": "Ng",
+    "code": "ng"
+  },
+  {
+    "id": 3075,
+    "title_fa": "ان جی کی",
+    "title_en": "NGK",
+    "code": "ngk"
+  },
+  {
+    "id": 30463,
+    "title_fa": "اکیوم",
+    "title_en": "EYQUEM",
+    "code": "eyquem"
+  },
+  {
+    "id": 367,
+    "title_fa": "بوش",
+    "title_en": "Bosch",
+    "code": "bosch"
+  },
+  {
+    "id": 35001,
+    "title_fa": "تورچ",
+    "title_en": "torch",
+    "code": "torch"
+  },
+  {
+    "id": 3778,
+    "title_fa": "دنسو",
+    "title_en": "Denso",
+    "code": "denso"
+  },
+  {
+    "id": 52829,
+    "title_fa": "سانتک انژکتور",
+    "title_en": "suntech injector",
+    "code": "suntech-injector"
+  },
+  {
+    "id": 9863,
+    "title_fa": "شمع نور",
+    "title_en": "NOUR SPARK PLUGS",
+    "code": "nour-spark-plugs"
+  },
+  {
+    "id": 40624,
+    "title_fa": "پاور",
+    "title_en": "Power",
+    "code": "power-pc"
+  },
+  {
+    "id": 5909,
+    "title_fa": "چمپیون",
+    "title_en": "Champion",
+    "code": "champion"
+  }
+]

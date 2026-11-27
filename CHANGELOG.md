@@ -1,0 +1,13 @@
+# Changelog
+
+## V6 — 2026-11-27
+- Read phase-2 `results(url,status,data)` read-only; retain legacy inventory/tasks support.
+- Append newly available URLs to the same V6 DK snapshot, never overwrite prior results.
+- Correct part brand from explicit title/specification; retain raw vehicle-brand evidence.
+- Support dict-shaped specifications, structured vehicle model, conservative conflict handling, compiled alias cache.
+- Preserve V5 organic search and multi-brand-ID fallback policy.
+- Include short description, vehicle fields and brand provenance in independent Gemini payload; add Price_review sheet.
+- Add offline import mode and phase-2 regression tests; preserve upstream phase-2 script unchanged.
+
+## V5
+- Multiple brand IDs per name, vehicle registry, organic-only results, combined filter top 5 and broader fallback.
