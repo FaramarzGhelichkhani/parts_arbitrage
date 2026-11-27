@@ -9,6 +9,7 @@ import vehicle_filter as vf
 
 from part_taxonomy import TYPES, TYPE_PATTERNS, typ, classify
 from identity_policy import identity_basis
+from evidence_extract import pair_counts, quantity_numbers, title_manufacturer
 
 
 def words(s):return norm(s).replace('آ','ا')
@@ -41,7 +42,9 @@ def brand_status(db,n,p):
     if not isinstance(b,dict):b={}
     name=b.get('title_fa') or b.get('title_en') or ''
     generic={key(x) for x in ('متفرقه','بدون برند','miscellaneous','other','generic','ناشناس')}
-    if not source or n.get('brand_conflict') or not name or key(name) in generic:return 'unknown',name
+    if not source or n.get('brand_conflict'):return 'unknown',name
+    if not name or key(name) in generic:
+        return ('same',name) if manufacturer_title_evidence(n,p) else ('unknown',name)
     # Explicit bilingual names may be supplied by either catalog.
     source_keys={key(source)}
     # Full/short catalog names only; generic 'کابل خودرو' is not a manufacturer alias.
@@ -82,6 +85,15 @@ def codes(n,p,spec,brand='unknown'):
     b=set().union(*(code_tokens(x) for x in vals(spec,CODE_FIELDS)))
     na=(a|code_tokens(n.get('title_code'))|labeled(n.get('title'))|mixed_codes(n.get('title')))-NON_PART_CODES
     da=(b|labeled(p.get('title_fa'))|mixed_codes(p.get('title_fa')))-NON_PART_CODES
+    # Technical quantities are not manufacturer numbers; explicit MPN wins.
+    def noncodes(title,fields):
+        out=quantity_numbers(title)
+        for value in vals(fields,{'تعداد دندانه','تعداد شیار','تعداد پین','تعداد خار','تعداد سوراخ','تعداد لایه','تعداد سیم'}):
+            m=re.fullmatch(r'\s*(\d+)(?:\s+\S+)?\s*',str(value).translate(DIG))
+            if m:out.add(m[1])
+        return out
+    na-=noncodes(n.get('title'),ns)-a
+    da-=noncodes(p.get('title_fa'),spec)-b
     if typ(n.get('title')) in {'belt','timing_belt','roller_bearing','ball_bearing'}:
         standard=lambda x: bool(re.fullmatch(r'\dPK\d+|(?:(?:302|303|313|320|322|323|329|330|331|332)[0-9]{2}|6[0234][0-9]{2})',x))
         na={x for x in na if not standard(x) or x in a};da={x for x in da if not standard(x) or x in b}
@@ -119,9 +131,8 @@ def count_values(t,spec,explicit=None):
     for v in vals(spec,{'تعداد در بسته بندی','تعداد در بسته','تعداد قطعات','تعداد'}):
         if re.fullmatch(r'\d+(?:\s*(?:عدد|عددی|قطعه))?',norm(v)):counts.add(int(re.match(r'\d+',norm(v))[0]))
         elif pack(v):counts.add(int(pack(v)))
-    # A pair is not equivalent to one unit; parse only explicit wording.
-    m=re.search(r'\b(یک|دو|سه|چهار|\d+)\s*جفت\b',norm(t))
-    if m:counts.add(2*({'یک':1,'دو':2,'سه':3,'چهار':4}.get(m[1],int(m[1]) if m[1].isdigit() else 0)))
+        counts.update(pair_counts(v))
+    counts.update(pair_counts(t))
     return counts
 
 NEG=r'(?:مناسب\s+(?:این خودرو\s+)?(?:نیست|نمی باشد)|سازگار\s+(?:نیست|نمی باشد)|قابل\s+(?:نصب|استفاده)\s+(?:نیست|نمی باشد)|عدم سازگاری|به جز|بجز|غیر از|نامناسب\s+برای|مناسب\s+برای.{0,70}?(?:نیست|نمی باشد))'
@@ -286,7 +297,9 @@ def distinctive(n,p,spec):
             if len({unit(x) for x in sa[k]|sb[k]})==1 and not sa[k]&sb[k]:conflict.append(k)
             else:missing.append(k)
         else:missing.append(k)
-    return sorted(set(conflict)),sorted(set(missing)),sorted(set(shared)),sorted(set(target_only)),aa,bb
+    # Repair/standard bearing grade is audit-only, not a match gate.
+    ignored={'bearing_size','spec:سایز یاتاقان'}
+    return sorted(set(conflict)-ignored),sorted(set(missing)-ignored),sorted(set(shared)),sorted(set(target_only)-ignored),aa,bb
 
 # Common evidence instead of a mandatory per-family whitelist. Taxonomy only
 # normalizes synonyms; it is not required for identity. No score is a probability.
@@ -324,6 +337,66 @@ def title_brand_hint(n,p):
     if key(source) in {key('کابل خودرو'),key('متفرقه'),key('بدون برند')}:return False
     bare=re.sub(r'\s*\([A-Za-z0-9 -]+\)\s*$', '', source)
     return contains(words(p.get('title_fa')),words(bare))
+
+def manufacturer_title_evidence(n,p):
+    source=str(n.get('filter_brand',n.get('brand')) or '')
+    if not source or n.get('brand_conflict') or key(source) in {key(x) for x in ('کابل خودرو','متفرقه','بدون برند','generic','other','miscellaneous')}:return False
+    bare=re.sub(r'\s*\([A-Za-z0-9 -]+\)\s*
+    spec=dk_specs(p); ns=specs_dict(n.get('specifications'))
+    a=typ(n.get('title')); b=typ(p.get('title_fa'))
+    an=component_name(n.get('title'),ns); bn=component_name(p.get('title_fa'),spec)
+    component_same=bool(an and an==bn)
+    # Different explicitly recognized component names are evidence of different
+    # parts. Missing taxonomy is not a mismatch and cannot veto a shared MPN.
+    component_conflict=bool(an and bn and an!=bn and {an,bn}!={'roller_bearing','ball_bearing'})
+    ts='same' if component_same else 'different' if component_conflict else 'unknown'
+    brand,name=brand_status(db,n,p);code,nc,dc,shared=codes(n,p,spec,brand)
+    brand_basis='title_manufacturer' if brand=='same' and (not name or key(name) in {key(x) for x in ('متفرقه','بدون برند','miscellaneous','other','generic','ناشناس')}) else 'structured_brand' if brand=='same' else brand
+    av,bv=count_values(n.get('title'),ns,n.get('title_piece_count')),count_values(p.get('title_fa'),spec)
+    ps='same' if len(av)==len(bv)==1 and av==bv else 'different' if len(av)==len(bv)==1 else 'unknown'
+    pack_basis='explicit' if ps!='unknown' else 'unknown'
+    car,ca,cb=vehicle_status(db,n,p,spec)
+    conf,missing,features,target_only,aa,bb=distinctive(n,p,spec)
+    # Quantity inference uses component evidence, not equality or similarity of titles.
+    if stage=='detail' and ps=='unknown' and (component_same or (code=='same' and not component_conflict)) and generic_single(n.get('title'),a,av) and generic_single(p.get('title_fa'),b,bv) and av<={1} and bv<={1}:
+        ps='same';pack_basis='inferred_single_component';av={1};bv={1}
+    unrelated=component_conflict and code!='same'
+    identity_conflicts=[]
+    if unrelated:identity_conflicts.append('part_type')
+    if code=='different':identity_conflicts.append('manufacturer_number')
+    if car=='incompatible':identity_conflicts.append('vehicle')
+    identity_conflicts.extend(x for x in conf if not (stage=='summary' and brand==code=='same' and x in ('engine','gearbox','transmission')))
+    if nested(p,'properties','is_fake') is True or p.get('is_fake') is True:identity_conflicts.append('marked_fake')
+    if brand=='different':identity_conflicts.append('brand')
+    reasons=list(identity_conflicts)
+    if ps=='different':reasons.append('package_count')
+    # No title equality, title similarity threshold, or family admission whitelist.
+    basis=identity_basis(brand=brand,code=code,vehicle=car,component_same=component_same,
+        component_conflict=component_conflict,conflicts=identity_conflicts,missing=missing,
+        target_only=target_only,shared_features=features,both_codes=bool(nc and dc),
+        group_risk=bool(re.search(PACK_RISK,norm(n.get('title'))) or re.search(PACK_RISK,norm(p.get('title_fa')))))
+    identity_confirmed=bool(stage=='detail' and basis)
+    # Retain exact-sale-unit semantics of MATCHED and the old alternative sheets.
+    # An identified part with a different/unknown package is separately auditable.
+    alternative=None
+    if component_same and car=='compatible' and 'marked_fake' not in reasons:
+        if brand=='different' and not conf and not missing and not target_only and (features or not re.search(PACK_RISK,norm(n.get('title')))):
+            alternative='OTHER_BRAND' if ps=='same' else 'OTHER_BRAND_PACK_UNCERTAIN'
+        elif conf or code=='different' or ps=='different':alternative='RELATED_VERSION'
+    if reasons:label='EQUIVALENT' if alternative=='OTHER_BRAND' and reasons==['brand'] else 'REJECTED'
+    elif identity_confirmed and ps=='same':label='MATCHED'
+    else:label='PROBABLE_MATCH' if component_same or code=='same' else 'UNKNOWN'
+    return dict(label=label,brand=brand,dk_brand=name,part_type=ts,nob_type=a,dk_type=b,code=code,nob_codes=nc,dk_codes=dc,shared_codes=shared,vehicle=car,nob_vehicles=ca,dk_vehicles=cb,pack=ps,nob_pack=sorted(av),dk_pack=sorted(bv),pack_basis=pack_basis,conflicts=reasons,unknown_qualifiers=missing,shared_qualifiers=features,target_only_qualifiers=target_only,nob_features={k:sorted(v) for k,v in aa.items()},dk_features={k:sorted(v) for k,v in bb.items()},brand_title_hint=title_brand_hint(n,p),brand_basis=brand_basis,match_basis=basis if label=='MATCHED' else None,alternative=alternative,stage=stage,unrelated=unrelated,nob_component_name=an,dk_component_name=bn,identity_confirmed=identity_confirmed,identity_basis=basis if identity_confirmed else None,package_comparable=ps=='same')
+, '', source)
+    names={source,bare}
+    m=re.fullmatch(r'.+?\s*\(([A-Za-z][A-Za-z0-9 -]+)\)\s*',source)
+    if m:names.add(m[1])
+    for canon,aa in ALIASES.items():
+        group={key(x) for x in [canon,*aa]}
+        if {key(x) for x in names}&group:names.update([canon,*aa])
+    if key(source) in {key(x) for x in ('یاتاقان بوش ایران','یاتاقان بوش ایران (IBBC)','IBBC')}:
+        names.update(['یاتاقان بوش ایران','IBBC'])
+    return title_manufacturer(p.get('title_fa'),names)
 
 def evaluate(db,n,p,stage='detail'):
     spec=dk_specs(p); ns=specs_dict(n.get('specifications'))

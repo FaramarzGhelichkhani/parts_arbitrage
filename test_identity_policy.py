@@ -15,8 +15,8 @@ class IdentityPolicyTests(unittest.TestCase):
     def test_conflicts(self):
         for kw in [dict(brand='different'),dict(code='different'),dict(component_conflict=True),dict(conflicts=['side']),dict(vehicle='incompatible'),dict(vehicle='disjoint'),dict(missing=['length']),dict(target_only=['version']),dict(both_codes=True)]:
             with self.subTest(kw=kw):self.assertIsNone(self.basis(**kw))
-    def test_generic_group_not_enough(self):
-        self.assertIsNone(self.basis(shared_features=[],group_risk=True))
+    def test_extra_feature_not_required(self):
+        self.assertEqual(self.basis(shared_features=[],group_risk=True),'title_attribute_evidence')
     def test_component_required_without_code(self):
         self.assertIsNone(self.basis(component_same=False))
     def test_missing_features_not_conflict_with_identifier(self):

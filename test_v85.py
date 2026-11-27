@@ -34,6 +34,6 @@ class EvidenceTests(unittest.TestCase):
     def test_code_and_brand_local(self):
         n=self.n('بازوی تنظیم کننده کد 12456 دنا برند عظام');p=self.p('بازوی تنظیم کننده کد 12456 ایساکو مناسب برای دنا',brand={'title_fa':'ایساکو'})
         self.assertNotEqual(evaluate(self.db,n,p)['label'],'MATCHED')
-    def test_no_taxonomy_needed_but_no_generic_spark(self):
+    def test_no_extra_feature_required_for_named_component(self):
         n=self.n('شمع چهار عددی دنا برند عظام');p=self.p('شمع چهار عددی عظام مناسب برای دنا')
-        self.assertNotEqual(evaluate(self.db,n,p)['label'],'MATCHED')
+        self.assertEqual(evaluate(self.db,n,p)['label'],'MATCHED')

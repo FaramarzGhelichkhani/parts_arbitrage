@@ -11,6 +11,7 @@ ALIASES = {
     'isaco': ['ایساکو'],
     'eyquem': ['اکیوم', 'ایکیوم'],
     'ezam': ['عظام'],
+    'crouse': ['کروز','کروز پلاس','کروز +','crouse plus','crouse+'],
 }
 
 def key(s):

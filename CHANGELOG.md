@@ -83,3 +83,10 @@
 ### 8.6 — incremental extension
 
 - Add `--extend-to N` to append unseen available products directly to an existing same-policy database. Previously committed decisions, selected matches and details remain untouched. Only pending/new products run; same command resumes safely. No replay import or original replay database is required. The matching policy is unchanged.
+
+## 8.7
+
+- Correct vehicle-model numbers incorrectly parsed as pair quantities. Treat count/dimension tokens as non-MPN unless explicitly specified in MPN fields.
+- Normalize Crouse/Crouse+ brand labels; generic/missing DK brand may be corroborated by manufacturer name in the title, not a model/design mention. Record brand evidence source; do not override a distinct non-generic brand.
+- Remove extra shared-feature requirement for a known component with matching brand and fitment. Repair/standard bearing grade audit-only. Preserve explicit technical contradictions and separate package comparability.
+- Add Identity_only sheet and optional --fill-missing-details for promising saved search candidates. Preserve top-five search, first accepted candidate, resume, no extra requests merely to price alternatives. No cross-SKU identity propagation.

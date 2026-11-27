@@ -9,7 +9,7 @@ def identity_basis(*, brand, code, vehicle, component_same, component_conflict,
     A manufacturer-scoped identifier is stronger than incomplete fitment data.
     Disjoint fitment and observed component/technical conflicts remain unresolved.
     A code-less pair needs a named component, shared fitment and consistent features;
-    ambiguous sets/consumables additionally need an actual shared discriminator.
+    an extra shared technical feature is not mandatory.
     Quantity and offer comparability are evaluated separately by the caller.
     """
     if brand != 'same' or component_conflict or conflicts or code == 'different':
@@ -18,6 +18,5 @@ def identity_basis(*, brand, code, vehicle, component_same, component_conflict,
         return 'brand_scoped_code'
     if not component_same or vehicle != 'compatible' or missing or target_only or both_codes:
         return None
-    if shared_features or not group_risk:
-        return 'title_attribute_evidence'
-    return None
+    # A named component, shared brand and fitment do not require extra features.
+    return 'title_attribute_evidence'

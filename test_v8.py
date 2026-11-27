@@ -27,15 +27,15 @@ class V8(unittest.TestCase):
         n=dict(self.n,short_description='مناسب برای دنا و سمند');p=self.product(2,'شمع NGK کد 6962 چهار عددی سمند')
         self.assertEqual(evaluate(self.db,n,p)['label'],'MATCHED');self.assertEqual(evaluate(self.db,self.n,p)['label'],'PROBABLE_MATCH')
     def test_generic_brand_and_no_code(self):
-        p=self.product(1,brand='متفرقه');self.assertEqual(evaluate(self.db,self.n,p)['brand'],'unknown');self.assertNotEqual(evaluate(self.db,self.n,p)['label'],'MATCHED')
-        n=dict(self.n,title='شمع NGK چهار عددی دنا',title_code='');p=self.product(2,n['title']);self.assertNotEqual(evaluate(self.db,n,p)['label'],'MATCHED')
+        p=self.product(1,'شمع کد 6962 چهار عددی دنا',brand='متفرقه');self.assertEqual(evaluate(self.db,self.n,p)['brand'],'unknown');self.assertNotEqual(evaluate(self.db,self.n,p)['label'],'MATCHED')
+        n=dict(self.n,title='شمع NGK چهار عددی دنا',title_code='');p=self.product(2,n['title']);self.assertEqual(evaluate(self.db,n,p)['label'],'MATCHED')
     def test_no_similar_vs_unknown(self):
         c=FakeClient(self.audit,[self.product(1,'فیلتر روغن دنا'),self.product(2,'تسمه تایم دنا')]);v.run(self.db,c,self.audit)
         self.assertEqual(c.details,[]);self.assertEqual(self.db.execute('SELECT status FROM v8_results').fetchone()[0],'NO_SIMILAR_FOUND');v.export(self.db,self.root/'r.xlsx');self.check_export()
     def test_similar_not_absent(self):
         p=self.product(1,'شمع NGK کد 6962 دو عددی دنا');c=FakeClient(self.audit,[p]);v.run(self.db,c,self.audit);self.assertEqual(self.db.execute('SELECT status FROM v8_results').fetchone()[0],'ALTERNATIVES_ONLY')
     def test_resume(self):
-        a=self.product(1,'شمع NGK چهار عددی دنا',title_en='');b=self.product(2);c=FakeClient(self.audit,[a,b],products={1:a,2:b});original=c.api
+        a=self.product(1,'شمع چهار عددی دنا',brand='متفرقه',title_en='');b=self.product(2);c=FakeClient(self.audit,[a,b],products={1:a,2:b});original=c.api
         def fail(path,params):
             if path=='2/':raise ConnectionError('stop')
             return original(path,params)
