@@ -5,7 +5,7 @@ from dk_api import norm
 # Specific components precede broader families. Do not equate complete units and components.
 TYPES={
  'spark_plug':['شمع موتور','شمع خودرو','شمع'], 'spark_wire':['وایر شمع','وایر موتور','وایر'],
- 'fan_motor':['موتور فن','موتور پروانه فن'],'fan_blade':['پروانه فن','پروانه خنک کننده'],'fan_assembly':['مجموعه فن','فن کامل','فن رادیاتور'],
+ 'fan_motor':['موتور فن رادیاتور','موتور فن','موتور پروانه فن'],'fan_blade':['پروانه فن','پروانه خنک کننده'],'fan_assembly':['مجموعه فن','فن کامل','فن رادیاتور'],
  'injector_clip':['خار سوزن انژکتور','خار فلزی قفل سوزن انژکتور','خار فلزی سوزن انژکتور','خار انژکتور'],'injector':['سوزن انژکتور','انژکتور'],
  'fuel_pump_motor':['مغزی پمپ بنزین','موتور پمپ بنزین'],'fuel_pump':['پمپ بنزین','پمپ سوخت'],'fuel_cap':['درب باک','درپوش باک','در باک'],'fuel_door_handle':['دستگیره درب باک','دستگیره در باک'],'wire_terminal':['وایرشو','سرسیم'],'fuel_tank_bolt':['پیچ باک','پیچ مخزن سوخت'],
  'stepper':['استپر موتور','استپر دریچه گاز','استپر'],'map_sensor':['سنسور مپ','سنسور فشار منیفولد'],
@@ -164,6 +164,7 @@ def classify(title):
     Longer aliases take precedence over their parent assembly.
     """
     t=taxonomy_norm(title)
+    t=re.sub(r"^لنت ترمز (عقب|جلو) کفشکی(?=\s|$)",r"لنت ترمز کفشکی \1",t)
     m=_PATTERN.match(t)
     if not m:return None,None
     a=m[1];kind=_alias_map[a]

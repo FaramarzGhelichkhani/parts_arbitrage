@@ -19,7 +19,7 @@ class V82(unittest.TestCase):
     def test_fan_no_code(self):
         n=self.n('موتور فن رادیاتور خاری آردی برند آی آر امکو IREMCO','آی آر امکو IREMCO',short_description='مناسب برای پژو 405 و آردی')
         p=self.p('موتور فن آی آر امکو مدل خاری مناسب برای پژو 405','آی آر امکو',{'تعداد در بسته بندی':'1'})
-        d=evaluate(self.db,n,p);self.assertEqual(d['label'],'MATCHED');self.assertEqual(d['match_basis'],'family_signature')
+        d=evaluate(self.db,n,p);self.assertEqual(d['label'],'MATCHED');self.assertEqual(d['match_basis'],'title_attribute_evidence')
         self.assertNotEqual(evaluate(self.db,n,self.p('موتور فن آی آر امکو مدل خاری دو دور مناسب برای پژو 405','آی آر امکو'))['label'],'MATCHED')
         self.assertEqual(evaluate(self.db,n,self.p('موتور فن آی آر امکو مدل پیچی مناسب برای پژو 405','آی آر امکو'))['label'],'REJECTED')
     def test_right_not_set_and_cable(self):

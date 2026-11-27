@@ -16,8 +16,3 @@ class TaxonomyTests(unittest.TestCase):
         self.assertEqual(classify('قطعه آرمیچر استارت طرح قدیم'),('starter_armature','ارمیچر استارت'))
         self.assertEqual(typ('كابل ترمز دستي چپ'),'parking_brake_cable')
         self.assertTrue(len(TYPES)>=116)
-    def test_no_new_codeless_acceptance(self):
-        from product_matcher import REQUIRED,no_code_rule
-        for k in ('wheel_bolt','parking_brake_cable','engine_mount_damper','relay','fuse','fan_shroud'):
-            self.assertNotIn(k,REQUIRED)
-            self.assertFalse(no_code_rule({}, {}, k, ['side','engine'], [], [], [], [], 'compatible'))

@@ -30,11 +30,6 @@ class FullCatalogTaxonomyTests(unittest.TestCase):
     def test_unknown_not_forced(self):
         for t in ('موتور دی سی 12 ولت','بسته قطعات خودرو','واشر','قطعه نامعلوم','قاب','کابل','پیچ','سنسور',''):
             with self.subTest(t=t):self.assertIsNone(typ(t))
-    def test_no_codeless_new_types(self):
-        from product_matcher import REQUIRED,no_code_rule
-        for k in ('abs_sensor','brake_caliper','cv_axle','alternator_regulator','hood_release_cable_handle'):
-            self.assertNotIn(k,REQUIRED)
-            self.assertFalse(no_code_rule({}, {}, k, ['side','engine'], [], [], [], [], 'compatible'))
     def test_aliases_and_size(self):
         self.assertEqual(typ('كابل (سيم) كلاچ'),'clutch_cable')
         self.assertGreaterEqual(len(TYPES),531)

@@ -10,7 +10,7 @@ from dk_search_pilot import setup as pilot_setup,Audit,search,price_stats,status
 from product_matcher import evaluate,dk_specs
 from part_taxonomy import classify
 
-POLICY='v8.4-full-catalog-taxonomy-title-top5'
+POLICY='v8.5-title-attribute-evidence-top5'
 SCOPE='First five organic results only; not evidence of absence across the marketplace.'
 
 def setup(db):
@@ -140,8 +140,8 @@ def run(db,client,audit,after=None,offline=False):
         if selected:state,reason='MATCHED','First rule-confirmed candidate in title rank order'
         elif missing or any(d['label'] in ('UNKNOWN','PROBABLE_MATCH') for d in seen):state,reason='REVIEW','Incomplete or ambiguous identity evidence'
         elif any(d.get('alternative') for d in seen):state,reason='ALTERNATIVES_ONLY','Other brands or related versions observed; no exact match confirmed'
-        elif not hits or (len(seen)==len(hits) and all(d['part_type']=='different' for d in seen)):
-            state,reason='NO_SIMILAR_FOUND','No same-type candidate observed in top five; verify broader market manually'
+        elif not hits or (len(seen)==len(hits) and all(d.get('unrelated',False) for d in seen)):
+            state,reason='NO_SIMILAR_FOUND','No relevant candidate observed in top five; verify broader market manually'
         else:state,reason='NOT_FOUND','Similar products observed, but no verified identical product or supported alternative'
         with db:
             db.execute('INSERT INTO v8_results VALUES(?,?,?,?,?)',(url,state,selected,reason,stamp()))
@@ -225,8 +225,8 @@ def export(db,path):
                 n=json.loads(db.execute('SELECT body FROM source WHERE url=?',(url,)).fetchone()[0]);p=json.loads(body or card);s=saved(db,url,pid,'summary') or {};f=saved(db,url,pid,'detail') or {};d=f or s
                 missing=db.execute('SELECT reason FROM pilot_missing WHERE pid=?',(pid,)).fetchone()
                 selected=db.execute('SELECT 1 FROM v8_results WHERE url=? AND pid=?',(url,pid)).fetchone() is not None
-                yield [url,n.get('title'),n.get('brand'),pid,rank,'https://www.digikala.com/product/dkp-'+pid+'/',p.get('title_fa'),s.get('label'),f.get('label'),d.get('label') or 'NOT_EVALUATED',d.get('brand'),d.get('dk_brand'),d.get('part_type'),d.get('code'),d.get('shared_codes'),d.get('vehicle'),d.get('nob_vehicles'),d.get('dk_vehicles'),d.get('pack'),d.get('nob_pack'),d.get('dk_pack'),d.get('conflicts'),d.get('unknown_qualifiers'),d.get('shared_qualifiers'),d.get('nob_codes'),d.get('dk_codes'),d.get('pack_basis'),d.get('alternative'),p.get('specifications'),bool(body),missing[0] if missing else None,at,selected,*(price_row(p) if body else [None]*9),'',d.get('match_basis'),d.get('target_only_qualifiers'),d.get('nob_features'),d.get('dk_features'),d.get('brand_title_hint'),*classify(n.get('title')),*classify(p.get('title_fa'))]
-        sheet('Candidates',['nob_url','nob_title','nob_brand','dkp','rank','dk_url','dk_title','summary_label','detail_label','decision','brand_evidence','dk_brand','part_type','code','shared_codes','vehicle','nob_vehicles','dk_vehicles','pack','nob_pack','dk_pack','conflicts','unknown_qualifiers','shared_qualifiers','nob_codes','dk_codes','pack_basis','alternative_kind','dk_specifications','detail_available','detail_error','dk_at','selected',*PRICE_COLS,'manual_review','match_basis','target_only_qualifiers','nob_features','dk_features','brand_title_hint','nob_type','nob_type_alias','dk_type','dk_type_alias'],candidates())
+                yield [url,n.get('title'),n.get('brand'),pid,rank,'https://www.digikala.com/product/dkp-'+pid+'/',p.get('title_fa'),s.get('label'),f.get('label'),d.get('label') or 'NOT_EVALUATED',d.get('brand'),d.get('dk_brand'),d.get('part_type'),d.get('code'),d.get('shared_codes'),d.get('vehicle'),d.get('nob_vehicles'),d.get('dk_vehicles'),d.get('pack'),d.get('nob_pack'),d.get('dk_pack'),d.get('conflicts'),d.get('unknown_qualifiers'),d.get('shared_qualifiers'),d.get('nob_codes'),d.get('dk_codes'),d.get('pack_basis'),d.get('alternative'),p.get('specifications'),bool(body),missing[0] if missing else None,at,selected,*(price_row(p) if body else [None]*9),'',d.get('match_basis'),d.get('target_only_qualifiers'),d.get('nob_features'),d.get('dk_features'),d.get('brand_title_hint'),*classify(n.get('title')),*classify(p.get('title_fa')),d.get('title_similarity'),d.get('title_equal'),d.get('nob_residual'),d.get('dk_residual')]
+        sheet('Candidates',['nob_url','nob_title','nob_brand','dkp','rank','dk_url','dk_title','summary_label','detail_label','decision','brand_evidence','dk_brand','part_type','code','shared_codes','vehicle','nob_vehicles','dk_vehicles','pack','nob_pack','dk_pack','conflicts','unknown_qualifiers','shared_qualifiers','nob_codes','dk_codes','pack_basis','alternative_kind','dk_specifications','detail_available','detail_error','dk_at','selected',*PRICE_COLS,'manual_review','match_basis','target_only_qualifiers','nob_features','dk_features','brand_title_hint','nob_type','nob_type_alias','dk_type','dk_type_alias','title_similarity','title_equal','nob_residual','dk_residual'],candidates())
         sheet('Search_log',['nob_url','method','params','organic_count','total_pages','at'],db.execute('SELECT * FROM pilot_searches ORDER BY url'))
         def offers():
             for pid,body in db.execute('SELECT pid,body FROM details ORDER BY pid'):
@@ -236,7 +236,7 @@ def export(db,path):
     tmp.replace(path);print('EXPORT '+str(path),flush=True)
 
 def main():
-    p=argparse.ArgumentParser(description='V8 title-only deterministic matching; no AI calls');p.add_argument('--nob-db',default='nob_available.sqlite');p.add_argument('--db',default='dk_catalog_v84.sqlite');p.add_argument('--cache',default='dk_http_cache.sqlite');p.add_argument('--output',default='dk_candidates_v84.xlsx');p.add_argument('--exclude-db',action='append',default=[],help='Exclude all source URLs in an earlier pilot database; repeatable');p.add_argument('--replay-db',action='append',default=[],help='Re-evaluate saved title hits offline; repeat for each prior pilot');p.add_argument('--add-new',type=int,default=0,help='Append this many unseen source URLs to replay; old URLs remain offline');p.add_argument('--limit',type=int,default=20);p.add_argument('--delay',type=float,default=2);p.add_argument('--export-every',type=int,default=1);p.add_argument('--status',action='store_true');p.add_argument('--export-only',action='store_true');p.add_argument('--seed-only',action='store_true');a=p.parse_args()
+    p=argparse.ArgumentParser(description='V8 title-only deterministic matching; no AI calls');p.add_argument('--nob-db',default='nob_available.sqlite');p.add_argument('--db',default='dk_catalog_v85.sqlite');p.add_argument('--cache',default='dk_http_cache.sqlite');p.add_argument('--output',default='dk_candidates_v85.xlsx');p.add_argument('--exclude-db',action='append',default=[],help='Exclude all source URLs in an earlier pilot database; repeatable');p.add_argument('--replay-db',action='append',default=[],help='Re-evaluate saved title hits offline; repeat for each prior pilot');p.add_argument('--add-new',type=int,default=0,help='Append this many unseen source URLs to replay; old URLs remain offline');p.add_argument('--limit',type=int,default=20);p.add_argument('--delay',type=float,default=2);p.add_argument('--export-every',type=int,default=1);p.add_argument('--status',action='store_true');p.add_argument('--export-only',action='store_true');p.add_argument('--seed-only',action='store_true');a=p.parse_args()
     if a.add_new<0 or (a.add_new and not a.replay_db and not (a.status or a.export_only)) or a.limit<0 or a.delay<1 or a.export_every<0:p.error('Invalid limit/delay/export interval (delay >= 1 second)')
     paths={Path(x).resolve() for x in (a.nob_db,a.db,a.cache,a.output)}
     if len(paths)!=4 or paths & {Path(x).resolve() for x in a.exclude_db+a.replay_db}:p.error('Source, database, cache, output and exclusions must be separate')

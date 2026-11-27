@@ -7,7 +7,7 @@ from brand_filter import key,keys,resolve_ids,ALIASES
 from nob_source import specs_dict
 import vehicle_filter as vf
 
-from part_taxonomy import TYPES, TYPE_PATTERNS, typ
+from part_taxonomy import TYPES, TYPE_PATTERNS, typ, classify
 
 
 def words(s):return norm(s).replace('آ','ا')
@@ -73,13 +73,16 @@ NON_PART_CODES={'206','207','405','111','131','132','141','151','1800','1600','2
 def canonical_code(x):
     return re.sub(r'[-_]', '',x.upper())
 def mixed_codes(t):
-    return {x for x in code_tokens(t) if x not in NON_PART_CODES and re.search(r'[A-Z]',x) and re.search(r'\d',x) and (len(x)>=5 or re.fullmatch(r'\dPK\d+',x)) and not re.fullmatch(r'(?:TU|EF|XU|M|H|S|A|L|X)\d{1,3}',x)}
+    return {x for x in code_tokens(t) if x not in NON_PART_CODES and re.search(r'[A-Z]',x) and re.search(r'\d',x) and (len(x)>=5 or re.fullmatch(r'\dPK\d+',x)) and not re.fullmatch(r'(?:TU|EF|XU|M|H|S|A|L|X)\d{1,3}|\d+(?:[.,]\d+)?(?:MM|CM|V|W|A|OHM)|\dPK\d+',x)}
 def codes(n,p,spec,brand='unknown'):
     ns=specs_dict(n.get('specifications'))
     a=code_tokens(n.get('manufacturer_code'))|set().union(*(code_tokens(x) for x in vals(ns,CODE_FIELDS)))
     b=set().union(*(code_tokens(x) for x in vals(spec,CODE_FIELDS)))
     na=(a|code_tokens(n.get('title_code'))|labeled(n.get('title'))|mixed_codes(n.get('title')))-NON_PART_CODES
     da=(b|labeled(p.get('title_fa'))|mixed_codes(p.get('title_fa')))-NON_PART_CODES
+    if typ(n.get('title')) in {'belt','timing_belt','roller_bearing','ball_bearing'}:
+        standard=lambda x: bool(re.fullmatch(r'\dPK\d+|(?:(?:302|303|313|320|322|323|329|330|331|332)[0-9]{2}|6[0234][0-9]{2})',x))
+        na={x for x in na if not standard(x) or x in a};da={x for x in da if not standard(x) or x in b}
     # English title corroborates, but cannot override a conflicting Persian title.
     raw_shared={canonical_code(x) for x in na}&{canonical_code(x) for x in da}
     # Never use cross-brand code equality as identity evidence (or inequality as a rejection).
@@ -112,14 +115,14 @@ def count_values(t,spec,explicit=None):
     q=pack(t)
     if q:counts.add(int(q))
     for v in vals(spec,{'تعداد در بسته بندی','تعداد در بسته','تعداد قطعات','تعداد'}):
-        if re.fullmatch(r'\d+',norm(v)):counts.add(int(norm(v)))
+        if re.fullmatch(r'\d+(?:\s*(?:عدد|عددی|قطعه))?',norm(v)):counts.add(int(re.match(r'\d+',norm(v))[0]))
         elif pack(v):counts.add(int(pack(v)))
     # A pair is not equivalent to one unit; parse only explicit wording.
     m=re.search(r'\b(یک|دو|سه|چهار|\d+)\s*جفت\b',norm(t))
     if m:counts.add(2*({'یک':1,'دو':2,'سه':3,'چهار':4}.get(m[1],int(m[1]) if m[1].isdigit() else 0)))
     return counts
 
-NEG=r'(?:نیست(?:ند)?|نمی باشد|نمیباشد|عدم سازگاری|به جز|بجز|غیر از|نامناسب)'
+NEG=r'(?:مناسب\s+(?:این خودرو\s+)?(?:نیست|نمی باشد)|سازگار\s+(?:نیست|نمی باشد)|قابل\s+(?:نصب|استفاده)\s+(?:نیست|نمی باشد)|عدم سازگاری|به جز|بجز|غیر از|نامناسب\s+برای|مناسب\s+برای.{0,70}?(?:نیست|نمی باشد))'
 def vehicle_ids(db,texts):
     out=set()
     for s in texts:
@@ -178,17 +181,18 @@ def qualifiers(n,p,spec):
         elif aa and not aa<=bb:missing.append(field)
     return conflicts,missing
 
-# Assumptions about single components are for identity only, NEVER purchase price basis.
-SINGLE_TYPES={'fan_motor','fan_blade','fan_assembly','fuel_pump','fuel_pump_motor','fuel_cap','fuel_tank_bolt','stepper','gearbox_guide','stabilizer_link','steering_joint','ball_joint','window_motor','window_regulator','throttle_cable','clutch_cable','engine_mount','headlight','taillight','fog_light','radiator','thermostat','water_pump','alternator','starter','coil','oxygen_sensor','oil_filter','air_filter','fuel_filter','cabin_filter'}
-def single_allowed(t,typ):
-    return typ in SINGLE_TYPES and not re.search(r'(?<!\w)(?:بسته|جفت|ست|کیت|مجموعه چند)(?!\w)',norm(t))
+# Quantity evidence is based on explicit wording, not a component-type whitelist.
+# Group/consumable names are ambiguous when quantity is unstated.
+def single_allowed(t,typ=None):
+    return not re.search(PACK_RISK,norm(t))
 # Compare technical characteristics, not seller codes or words in generic marketing copy.
 TECH_FIELDS={'محل نصب','جهت نصب','نوع موتور','نوع گیربکس','نوع پایه','ویژگی های شمع خودرو','مدل خودرو','توضیحات مدل خودرو','مدل','نوع','تعداد شیار','سایز','طول','ابعاد','آلیاژ جرقه زن','نوع چراغ خودرو','ویژگی های کابل','نوع شیشه بالابر','نوع اتصال','نوع موتور فن و تهویه','سایز یاتاقان','نوع یاتاقان','نوع رگلاتور','تعداد دور','تعداد سیم','توان','طول کابل','ضخامت','نوع چراغ','نوع لنز'}
 def technical_props(title,spec,part):
     t=norm(str(title or '')+' '+' '.join(vals(spec,TECH_FIELDS)))
     out={}
     for field,items in QUALIFIERS.items():
-        matches={x for x in items if contains(t,x)}
+        field_text=re.sub(r'(?<!\w)ترمز\s+دستی(?!\w)','ترمز',t) if field=='transmission' else t
+        matches={x for x in items if contains(field_text,x)}
         if field=='degree':matches={{'صفر درجه':'0 درجه','هفت درجه':'7 درجه'}.get(x,x) for x in matches}
         if matches:out[field]=matches
     # Gearbox / engine in a long fitment list can have multiple values. Never infer a unique version.
@@ -256,17 +260,98 @@ def distinctive(n,p,spec):
     shared=[k for k in aa.keys()&bb.keys() if aa[k]==bb[k]]
     # Explicit target-only discriminators cannot silently resolve a code-less source.
     target_only=[k for k in bb if k not in aa and k in {'side','version','engine','gearbox','window_drive','mount_number','degree','belt_size','bearing_kind','bearing_size','shaft','transmission','steering','lens_origin','lens_material','spark_alloy','fan_speed','pump_head','pump_regulator','length_mm','thickness_mm'}]
-    return sorted(conflict),sorted(missing),sorted(shared),sorted(target_only),aa,bb
+    # Generic comparison of shared structured technical fields, independent of family.
+    # Use exact normalized value or explicit units; do not compare free-form descriptions.
+    def fields(spec):
+        out={}
+        for k,v in spec.items():
+            k=norm(k)
+            if not re.fullmatch(r'(?:ضخامت|طول(?: کابل)?|عرض|ارتفاع|قطر(?: داخلی| خارجی)?|ولتاژ|توان|امپر|آمپر|تعداد (?:پین|خار|شیار|سوراخ|لایه|سیم|دندانه)|سایز(?: یاتاقان)?|جنس(?: قطعه| بدنه)?)',k):continue
+            values={str(x).translate(DIG).lower().strip().replace('٫','.').replace('،',',') for x in (v if isinstance(v,list) else [v]) if x is not None and str(x).strip()}
+            if values:out['spec:'+k]=values
+        return out
+    sa,sb=fields(specs_dict(n.get('specifications'))),fields(spec)
+    for k in sa.keys()&sb.keys():
+        aa[k]=sa[k];bb[k]=sb[k]
+        if sa[k]==sb[k]:shared.append(k)
+        # Distinct unambiguous numeric values with matching units are conflicts.
+        elif all(re.fullmatch(r'\d+(?:\.\d+)?(?:\s*(?:mm|cm|v|w|a|میلی متر|سانتی متر|ولت|وات|امپر|آمپر))?',x) for x in sa[k]|sb[k]):
+            def unit(x):return re.sub(r'[\d.\s]','',x)
+            if len({unit(x) for x in sa[k]|sb[k]})==1 and not sa[k]&sb[k]:conflict.append(k)
+            else:missing.append(k)
+        else:missing.append(k)
+    return sorted(set(conflict)),sorted(set(missing)),sorted(set(shared)),sorted(set(target_only)),aa,bb
 
-# Per-family minimum identity evidence, in addition to brand, type, fitment and pack.
-REQUIRED={'fan_motor':{'fan_mount'},'stabilizer_link':{'side'},'steering_joint':{'side'},'window_regulator':{'side','position','window_drive'},'window_motor':{'side','position','window_drive'},'fog_light':{'side','position'},'headlight':{'side'},'taillight':{'side'},'engine_mount':{'mount_number'},'fuel_pump':{'degree'},'stepper':{'engine','version'},'gearbox_guide':{'gearbox'},'belt':{'belt_size'},'bearing_set':{'bearing_kind','bearing_size'},'roller_bearing':{'bearing_standard'}}
-def no_code_rule(n,p,a,features,missing,target_only,na,da,car):
-    if missing or target_only or (na and da):return False
-    if a=='throttle_cable':
-        # For a generic Pride cable, both catalogs must identify the Pride family, with no engine/trim conflict.
-        # No blanket rule for all cars or cable types.
-        return contains(norm(n.get('title')),'پراید') and contains(norm(p.get('title_fa')),'پراید') and car=='compatible'
-    return bool(REQUIRED.get(a) and REQUIRED[a]<=set(features))
+# Common evidence instead of a mandatory per-family whitelist. Taxonomy only
+# normalizes synonyms; it is not required for identity. No score is a probability.
+STOP_WORDS={'برند','مدل','مناسب','برای','خودرو','قطعه','کد','شماره','فنی','عدد','عددی','بسته','تعداد','اصل','اصلی','اورجینال','و'}
+COUNT_WORDS={'یک','دو','سه','چهار','پنج','شش','هفت','هشت','نه','ده','تک'}
+PACK_RISK=r'(?<!\w)(?:بسته|جفت|ست|کیت|مجموعه|(?:یک|دو|[12]) دست|سری|یاتاقان|یاتاقانهای|لنت|شمع|واشرها|پیچها|خارها|فیلترها)(?!\w)'
+
+def title_tokens(db,title,brands,codes_,part=None,ordered=False):
+    """Remove verified manufacturer names, vehicle spans and labeled identifiers.
+    Keep all other substantive words, including target-only modifiers and numbers.
+    """
+    t=words(title)
+    t=re.sub(r'(?<!\w)(?:کد|شماره فنی|مدل)\s+[a-z0-9][a-z0-9./_-]*(?!\w)',lambda m:' ' if any(canonical_code(x)==canonical_code(m[0].split()[-1]) for x in codes_) else m[0],t)
+    for x in sorted({words(x) for x in brands if x},key=len,reverse=True):
+        if x and x not in {'متفرقه','بدون برند','کابل خودرو'}:t=re.sub(r'(?<!\w)'+re.escape(x)+r'(?!\w)',' ',t)
+    # Strip count phrases, not isolated numbers (e.g. dimensions/trim).
+    t=re.sub(r'(?<!\w)(?:'+ '|'.join(COUNT_WORDS)+r'|\d+)\s*(?:عدد(?:ی)?|قطعه|جفت)(?!\w)',' ',t)
+    t=re.sub(r'(?<!\w)بسته\s+\d+(?!\w)',' ',t)
+    # All vehicle mentions are independently compared by vehicle_status.
+    t=words(t)
+    for st,en,_,_ in sorted(vf.matches(db,t),reverse=True):
+        # indices refer to original string: replace with equal-width spaces
+        t=t[:st]+' '*(en-st)+t[en:]
+    t=re.sub(r'(?<!\w)پراید\s+(?:111|131|132|141|151)(?!\w)',' ',t)
+    # Normalize only recognized leading aliases; preserve remainder verbatim.
+    if part:
+        k,alias=classify(t.strip())
+        if k==part and alias and t.strip().startswith(alias):
+            t=' '+t.strip()[len(alias):]
+    # Remove exact identifiers already compared by codes(). Preserve all other tokens.
+    tokens=[x for x in t.split() if x not in STOP_WORDS and canonical_code(x) not in {canonical_code(c) for c in codes_}]
+    return tuple(tokens) if ordered else set(tokens)
+
+def brand_words(n,p,name):
+    source=str(n.get('filter_brand',n.get('brand')) or '')
+    names={source,name}
+    for v in list(names):
+        names.add(re.sub(r'\s*\([A-Za-z0-9 -]+\)\s*$','',v))
+    b=p.get('brand') or nested(p,'data_layer','brand')
+    if isinstance(b,dict):names.update(str(b.get(k) or '') for k in ('title_fa','title_en'))
+    for canon,aa in ALIASES.items():
+        group={key(x) for x in [canon,*aa]}
+        if group & {key(x) for x in names}:names.update([canon,*aa])
+    return names
+
+def text_evidence(db,n,p,a,b,nc,dc,name,features,aa):
+    brands=brand_words(n,p,name)
+    ta=title_tokens(db,n.get('title'),brands,nc)
+    tb=title_tokens(db,p.get('title_fa'),brands,dc)
+    ra=title_tokens(db,n.get('title'),brands,nc,a if a==b else None)
+    rb=title_tokens(db,p.get('title_fa'),brands,dc,b if a==b else None)
+    # With a shared taxonomy alias, compare remaining qualifiers, not the type label.
+    # For unknown types, exact informative title tokens suffice as lexical evidence.
+    raw_equal=bool(ta and ta==tb)
+    if not (a and b):
+        raw_equal=raw_equal and title_tokens(db,n.get('title'),brands,nc,ordered=True)==title_tokens(db,p.get('title_fa'),brands,dc,ordered=True)
+    same_alias=bool(a and a==b)
+    # Technical features corroborated in structured fields can explain title omissions.
+    explained=set()
+    for field in features:
+        for v in aa.get(field,()):explained.update(words(v).split())
+    ra=ra-explained;rb=rb-explained
+    # A missing vehicle alias can remain as a bare make; never remove arbitrary numbers.
+    ra-= {'پژو','پراید','سمند','رنو','سایپا'};rb-= {'پژو','پراید','سمند','رنو','سایپا'}
+    equal=raw_equal or (same_alias and ra==rb)
+    return dict(title_equal=equal,raw_title_equal=raw_equal,title_similarity=round(len(ta&tb)/len(ta|tb),3) if ta|tb else 0.,nob_title_tokens=sorted(ta),dk_title_tokens=sorted(tb),nob_residual=sorted(ra-rb),dk_residual=sorted(rb-ra),title_common=sorted(ta&tb))
+
+def generic_single(title,part,explicit):
+    # An explicit count wins. Unknown quantity for a set/consumable is never guessed.
+    if explicit:return explicit=={1}
+    return single_allowed(title,part)
 
 def title_brand_hint(n,p):
     source=str(n.get('filter_brand',n.get('brand')) or '')
@@ -281,11 +366,18 @@ def evaluate(db,n,p,stage='detail'):
     brand,name=brand_status(db,n,p);code,nc,dc,shared=codes(n,p,spec,brand)
     av,bv=count_values(n.get('title'),specs_dict(n.get('specifications')),n.get('title_piece_count')),count_values(p.get('title_fa'),spec)
     ps='same' if len(av)==len(bv)==1 and av==bv else 'different' if len(av)==len(bv)==1 else 'unknown'; pack_basis='explicit' if ps!='unknown' else 'unknown'
-    if stage=='detail' and ps=='unknown' and a==b and (av=={1} or single_allowed(n.get('title'),a)) and (bv=={1} or single_allowed(p.get('title_fa'),b)) and av<={1} and bv<={1}:
-        ps='same';pack_basis='inferred_single_component';av={1};bv={1}
     car,ca,cb=vehicle_status(db,n,p,spec);conf,missing,features,target_only,aa,bb=distinctive(n,p,spec)
+    ev=text_evidence(db,n,p,a,b,nc,dc,name,features,aa)
+    # Only strongly dissimilar known types are rejected at search stage. An
+    # imperfect taxonomy or a reordered title should not suppress detail lookup.
+    unrelated=ts=='different' and not ev['raw_title_equal'] and (not ev['title_common'] or (len(ev['title_common'])==1 and words(n.get('title')).split()[:1]!=words(p.get('title_fa')).split()[:1]))
+    if stage=='detail' and ps=='unknown' and ev['title_equal'] and generic_single(n.get('title'),a,av) and generic_single(p.get('title_fa'),b,bv) and av<={1} and bv<={1}:
+        ps='same';pack_basis='inferred_single_component';av={1};bv={1}
+    # A shared manufacturer identifier can corroborate an otherwise singular title.
+    if stage=='detail' and ps=='unknown' and code=='same' and a==b and generic_single(n.get('title'),a,av) and generic_single(p.get('title_fa'),b,bv) and av<={1} and bv<={1}:
+        ps='same';pack_basis='inferred_single_component';av={1};bv={1}
     reasons=[]
-    if ts=='different':reasons.append('part_type')
+    if unrelated:reasons.append('part_type')
     if ps=='different':reasons.append('package_count')
     if code=='different':reasons.append('manufacturer_number')
     if car=='incompatible':reasons.append('vehicle')
@@ -299,8 +391,13 @@ def evaluate(db,n,p,stage='detail'):
     if ts=='same' and car=='compatible' and 'marked_fake' not in reasons:
         if brand=='different' and not conf and not missing and (features or a in {'injector_clip','fuel_tank_bolt','roller_bearing','ball_bearing','throttle_cable','clutch_cable','bump_stop'}) and not target_only:alternative='OTHER_BRAND' if ps=='same' else 'OTHER_BRAND_PACK_UNCERTAIN'
         elif conf or code=='different' or ps=='different':alternative='RELATED_VERSION'
-    if reasons:label='EQUIVALENT' if alternative=='OTHER_BRAND' and reasons==['brand'] else 'REJECTED'
-    elif stage=='detail' and brand==ts==ps=='same' and car=='compatible' and (code=='same' or no_code_rule(n,p,a,features,missing,target_only,nc,dc,car)):
+    coherent=ts=='same' or (ev['raw_title_equal'] and ts!='different' and words(n.get('title')).split()[:1]==words(p.get('title_fa')).split()[:1])
+    # No family-specific admission whitelist. Without a common code, require
+    # equivalent substantive title wording and corroboration from shared fitment,
+    # quantity and at least one distinguishing feature or informative title.
+    no_code=ev['title_equal'] and not missing and not target_only and not (nc and dc) and (bool(features) or (len(ev['nob_title_tokens'])>=2 and not re.search(PACK_RISK,norm(n.get('title')))))
+    if reasons:label='EQUIVALENT'  if alternative=='OTHER_BRAND' and reasons==['brand'] else 'REJECTED'
+    elif stage=='detail' and brand==ps=='same' and coherent and car=='compatible' and (code=='same' or no_code):
         label='MATCHED'
-    else:label='PROBABLE_MATCH' if ts=='same' or code=='same' else 'UNKNOWN'
-    return dict(label=label,brand=brand,dk_brand=name,part_type=ts,nob_type=a,dk_type=b,code=code,nob_codes=nc,dk_codes=dc,shared_codes=shared,vehicle=car,nob_vehicles=ca,dk_vehicles=cb,pack=ps,nob_pack=sorted(av),dk_pack=sorted(bv),pack_basis=pack_basis,conflicts=reasons,unknown_qualifiers=missing,shared_qualifiers=features,target_only_qualifiers=target_only,nob_features={k:sorted(v) for k,v in aa.items()},dk_features={k:sorted(v) for k,v in bb.items()},brand_title_hint=title_brand_hint(n,p),match_basis=('brand_scoped_code' if code=='same' else 'family_signature') if label=='MATCHED' else None,alternative=alternative,stage=stage)
+    else:label='PROBABLE_MATCH' if ts=='same' or code=='same' or ev['title_equal'] else 'UNKNOWN'
+    return dict(label=label,brand=brand,dk_brand=name,part_type=ts,nob_type=a,dk_type=b,code=code,nob_codes=nc,dk_codes=dc,shared_codes=shared,vehicle=car,nob_vehicles=ca,dk_vehicles=cb,pack=ps,nob_pack=sorted(av),dk_pack=sorted(bv),pack_basis=pack_basis,conflicts=reasons,unknown_qualifiers=missing,shared_qualifiers=features,target_only_qualifiers=target_only,nob_features={k:sorted(v) for k,v in aa.items()},dk_features={k:sorted(v) for k,v in bb.items()},brand_title_hint=title_brand_hint(n,p),match_basis=('brand_scoped_code' if code=='same' else 'title_attribute_evidence') if label=='MATCHED' else None,alternative=alternative,stage=stage,unrelated=unrelated,**ev)

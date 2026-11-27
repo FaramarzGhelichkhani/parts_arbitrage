@@ -1,5 +1,12 @@
 # Changelog
 
+## V8.5 (pairwise title and attribute evidence)
+- Remove mandatory family-specific no-code acceptance and single-component type whitelist. Preserve taxonomy as an optional synonym/disambiguation aid, not a prerequisite for matching.
+- Compare normalized substantive titles, verified brand, manufacturer-scoped codes, fitment, count and structured technical fields. Retain unmatched modifiers for review; title similarity is an audit metric, not a calibrated probability.
+- Correct negative fitment wording, count expressions, reordered brake-shoe titles, and standard dimensions versus manufacturer identifiers.
+- Preserve title-only first-five search, first accepted candidate, offline replay, alternative reports, pricing and network delay. Fewer premature rejections may require additional candidate details in new searches; no additional search queries or AI calls.
+- Add title similarity and residual evidence columns. Replace two obsolete whitelist-specific tests with generic evidence regressions; 77 tests pass. New database required for replay.
+
 ## V8.4 (full catalog taxonomy)
 - Extend leading component aliases from all 11,781 unique URLs in the supplied catalog snapshot, regardless of listing stock; 531 defined types, 513 observed in that snapshot. All supplied titles classified (coverage, not certified classification accuracy).
 - Keep components, repair kits and assemblies distinct; retain unknown for ambiguous future titles rather than forcing a match.
