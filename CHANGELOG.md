@@ -73,3 +73,9 @@
 
 ## V5
 - Multiple brand IDs per name, vehicle registry, organic-only results, combined filter top 5 and broader fallback.
+
+## 8.6
+
+- Separate search from extracted-evidence identity. Remove whole-title equality, lexical similarity and residual-title comparison entirely from matching. Component names are extracted via aliases, explicit fields or bounded noun phrases; missing taxonomy is not a rejection.
+- Evaluate brand-scoped codes, component identity, fitment and shared technical attributes; keep conflicts and unresolved evidence explicit. Quantity is independent of part identity; MATCHED retains comparable sale-unit semantics. Candidate exports include identity confirmation and package evidence separately; inferred package quantity never changes source price basis.
+- Default Excel export only at exit; SQLite continues to commit each completed product. Same top-five search, first accepted candidate, replay isolation and no additional requests for alternatives.
