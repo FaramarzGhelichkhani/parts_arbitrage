@@ -1,5 +1,12 @@
 # Changelog
 
+## V8.0
+- One title-only search with five organic results; no model requests.
+- Conservative deterministic identity rules, sequential detail lookup, early stop on a supported match.
+- Separate bounded-search absence leads from unverified or alternative products.
+- Export candidate evidence, offers, and network/cache audit; support exclusion of earlier pilot sources.
+- Preserve previous snapshots and require at least one second between network request starts.
+
 ## V7.1
 - Default entry point runs a standalone search-only comparison; no model requests or automatic matches.
 - Preserve top-five ranks for both title and filtered queries; deduplicate detail collection and export unverified candidates for review.
