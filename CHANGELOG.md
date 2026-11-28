@@ -96,3 +96,11 @@
 - Permanent catalog defaults: `dk_catalog.sqlite` and `dk_catalog.xlsx`; default network delay 1 second. `--adopt-db` uses SQLite online backup to copy an existing V8 database with its committed WAL data, preserving the original file.
 - `--rematch-unmatched` and `--rematch-all` queue stale-policy results only, archive replaced results/decisions/alternatives, and retain raw data and previous valid matches. Policy version is recorded per completed result and exported. Existing catalog upgrades get a SQLite backup. Repeating the same command resumes without reprocessing completed current-policy results.
 - Combine rematch with `--extend-to N` to append unseen products after rematching queued old products. Stored searches never repeat; `--fill-missing-details` is opt-in. Match rules unchanged from 8.7. Print aggregate status every 50 products rather than per product; Excel exports at exit.
+
+## 8.9
+
+- Add `--rematch-last N` to reevaluate the last N imported source rows (including matched results) in the permanent catalog. Freeze the cohort across restarts, reject unrelated pending work, archive old decisions, preserve earlier cohorts and raw data, and reuse stored title searches/details. Offline by default; optional missing-detail fetch only when explicitly requested. Default delay remains one second.
+- Extract TU5P and XU7P independently of TU5 and XU7; infer the TU3/TU5 family from an explicitly identified Peugeot 206 trim when the other title/structured evidence already specifies an engine. Do not treat engine labels as manufacturer numbers or impose inferred engine requirements on engine-neutral pairs.
+- Read structured wiper position, thermostat temperature, radiator-cap material, and coil channel/connector color. New temperature/material/channel/color fields reject explicit contradictions rather than missing evidence. Do not add repair-versus-standard acceptance rules.
+- Record ISACO ten-digit code ending in 99 versus its eight-digit prefix as an audit hint only; no unverified code equivalence. Retain the package/price-basis separation.
+- Add `Rematch_changes` sheet for the frozen cohort (old/new state and DKP, new/lost/changed matches) and ISACO hint column in `Candidates`. No new title search, AI, or similarity gate.

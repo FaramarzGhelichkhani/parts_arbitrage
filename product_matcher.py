@@ -10,6 +10,7 @@ import vehicle_filter as vf
 from part_taxonomy import TYPES, TYPE_PATTERNS, typ, classify
 from identity_policy import identity_basis
 from evidence_extract import pair_counts, quantity_numbers, title_manufacturer
+from v89_evidence import engine_evidence, align_engine, is_engine_code, additional_features, CONFLICT_ONLY, short_isaco_codes
 
 
 def words(s):return norm(s).replace('آ','ا')
@@ -94,6 +95,9 @@ def codes(n,p,spec,brand='unknown'):
         return out
     na-=noncodes(n.get('title'),ns)-a
     da-=noncodes(p.get('title_fa'),spec)-b
+    # Engine identifiers are fitment evidence, never manufacturer part numbers.
+    a={x for x in a if not is_engine_code(x)};b={x for x in b if not is_engine_code(x)}
+    na={x for x in na if not is_engine_code(x)};da={x for x in da if not is_engine_code(x)}
     if typ(n.get('title')) in {'belt','timing_belt','roller_bearing','ball_bearing'}:
         standard=lambda x: bool(re.fullmatch(r'\dPK\d+|(?:(?:302|303|313|320|322|323|329|330|331|332)[0-9]{2}|6[0234][0-9]{2})',x))
         na={x for x in na if not standard(x) or x in a};da={x for x in da if not standard(x) or x in b}
@@ -270,10 +274,15 @@ def technical_props(title,spec,part):
 
 def distinctive(n,p,spec):
     a=typ(n.get('title'));b=typ(p.get('title_fa'))
-    aa=technical_props(n.get('title'),specs_dict(n.get('specifications')),a)
+    ns=specs_dict(n.get('specifications'))
+    aa=technical_props(n.get('title'),ns,a)
     bb=technical_props(p.get('title_fa'),spec,b)
+    align_engine(aa,bb,engine_evidence(n.get('title'),ns),engine_evidence(p.get('title_fa'),spec))
+    for result,title,fields,part in ((aa,n.get('title'),ns,a),(bb,p.get('title_fa'),spec,b)):
+        for k,values in additional_features(title,fields,part).items():
+            result.setdefault(k,set()).update(values)
     conflict=[k for k in aa.keys()&bb.keys() if not aa[k]&bb[k] or (k in {'bearing_kind','spark_alloy'} and aa[k]!=bb[k])]
-    missing=[k for k in aa if k not in bb or not aa[k]<=bb[k]]
+    missing=[k for k in aa if k not in CONFLICT_ONLY and (k not in bb or not aa[k]<=bb[k])]
     shared=[k for k in aa.keys()&bb.keys() if aa[k]==bb[k]]
     # Explicit target-only discriminators cannot silently resolve a code-less source.
     target_only=[k for k in bb if k not in aa and k in {'side','version','engine','gearbox','window_drive','mount_number','degree','belt_size','bearing_kind','bearing_size','shaft','transmission','steering','lens_origin','lens_material','spark_alloy','fan_speed','pump_head','pump_regulator','length_mm','thickness_mm','slot_length','stem_length','shaft_length'}]
@@ -362,6 +371,7 @@ def evaluate(db,n,p,stage='detail'):
     component_conflict=bool(an and bn and an!=bn and {an,bn}!={'roller_bearing','ball_bearing'})
     ts='same' if component_same else 'different' if component_conflict else 'unknown'
     brand,name=brand_status(db,n,p);code,nc,dc,shared=codes(n,p,spec,brand)
+    short_code_hint=short_isaco_codes(n.get('filter_brand',n.get('brand')),brand,nc,dc)
     brand_basis='title_manufacturer' if brand=='same' and (not name or key(name) in {key(x) for x in ('متفرقه','بدون برند','miscellaneous','other','generic','ناشناس')}) else 'structured_brand' if brand=='same' else brand
     av,bv=count_values(n.get('title'),ns,n.get('title_piece_count')),count_values(p.get('title_fa'),spec)
     ps='same' if len(av)==len(bv)==1 and av==bv else 'different' if len(av)==len(bv)==1 else 'unknown'
@@ -397,4 +407,4 @@ def evaluate(db,n,p,stage='detail'):
     if reasons:label='EQUIVALENT' if alternative=='OTHER_BRAND' and reasons==['brand'] else 'REJECTED'
     elif identity_confirmed and ps=='same':label='MATCHED'
     else:label='PROBABLE_MATCH' if component_same or code=='same' else 'UNKNOWN'
-    return dict(label=label,brand=brand,dk_brand=name,part_type=ts,nob_type=a,dk_type=b,code=code,nob_codes=nc,dk_codes=dc,shared_codes=shared,vehicle=car,nob_vehicles=ca,dk_vehicles=cb,pack=ps,nob_pack=sorted(av),dk_pack=sorted(bv),pack_basis=pack_basis,conflicts=reasons,unknown_qualifiers=missing,shared_qualifiers=features,target_only_qualifiers=target_only,nob_features={k:sorted(v) for k,v in aa.items()},dk_features={k:sorted(v) for k,v in bb.items()},brand_title_hint=title_brand_hint(n,p),brand_basis=brand_basis,match_basis=basis if label=='MATCHED' else None,alternative=alternative,stage=stage,unrelated=unrelated,nob_component_name=an,dk_component_name=bn,identity_confirmed=identity_confirmed,identity_basis=basis if identity_confirmed else None,package_comparable=ps=='same')
+    return dict(label=label,brand=brand,dk_brand=name,part_type=ts,nob_type=a,dk_type=b,code=code,nob_codes=nc,dk_codes=dc,shared_codes=shared,vehicle=car,nob_vehicles=ca,dk_vehicles=cb,pack=ps,nob_pack=sorted(av),dk_pack=sorted(bv),pack_basis=pack_basis,conflicts=reasons,unknown_qualifiers=missing,shared_qualifiers=features,target_only_qualifiers=target_only,nob_features={k:sorted(v) for k,v in aa.items()},dk_features={k:sorted(v) for k,v in bb.items()},brand_title_hint=title_brand_hint(n,p),brand_basis=brand_basis,isaco_short_code_hint=short_code_hint,match_basis=basis if label=='MATCHED' else None,alternative=alternative,stage=stage,unrelated=unrelated,nob_component_name=an,dk_component_name=bn,identity_confirmed=identity_confirmed,identity_basis=basis if identity_confirmed else None,package_comparable=ps=='same')

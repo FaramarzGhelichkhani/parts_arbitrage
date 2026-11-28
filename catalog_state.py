@@ -2,6 +2,7 @@
 import json, sqlite3, os, uuid
 from pathlib import Path
 from datetime import datetime, timezone
+from v89_scope import recent_scope
 
 
 def now():
@@ -59,12 +60,13 @@ def policy_for(db,url):
     return row[0] if row else None
 
 
-def prepare(db,old_policy,new_policy,mode=None):
+def prepare(db,old_policy,new_policy,mode=None,recent_count=None):
     """Archive stale rows atomically. Completed current-version rows are never requeued.
 
     mode is unmatched/all; a version change requires an explicit mode.
     Raw searches, source snapshots, requests and DK details remain untouched.
     """
+    if recent_count is not None and mode!='all':raise ValueError('Recent rematch requires all-result mode')
     if old_policy and old_policy!=new_policy and mode not in ('unmatched','all'):
         raise ValueError('Policy changed: use --rematch-unmatched or --rematch-all')
     if mode not in (None,'unmatched','all'):raise ValueError('Unknown rematch mode')
@@ -80,13 +82,16 @@ def prepare(db,old_policy,new_policy,mode=None):
     with db:
         if old_policy:
             db.execute('INSERT OR IGNORE INTO v88_result_policy SELECT url,? FROM v8_results',(old_policy,))
+        scope=recent_scope(db,new_policy,recent_count) if recent_count is not None else None
         if old_policy and old_policy!=new_policy:
             # Discard partial decisions from older policy (not completed outcomes).
             partial=[r[0] for r in db.execute('SELECT DISTINCT url FROM v8_decisions WHERE url NOT IN (SELECT url FROM v8_results)')]
-            for url in partial:archive(url,old_policy)
+            for url in partial:
+                if scope is None or url in scope:archive(url,old_policy)
         rows=[]
         if mode:
             rows=list(db.execute("SELECT r.url,p.policy FROM v8_results r JOIN v88_result_policy p ON p.url=r.url WHERE p.policy<>? AND (?='all' OR r.status<>'MATCHED') ORDER BY r.rowid",(new_policy,mode)))
+            if scope is not None:rows=[row for row in rows if row[0] in scope]
             for url,policy in rows:
                 if not db.execute("SELECT 1 FROM pilot_searches WHERE url=? AND method='title'",(url,)).fetchone():raise ValueError('Missing stored title search for '+url)
                 archive(url,policy)
