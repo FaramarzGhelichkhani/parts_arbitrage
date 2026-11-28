@@ -3,6 +3,7 @@ import json, sqlite3, os, uuid
 from pathlib import Path
 from datetime import datetime, timezone
 from v89_scope import recent_scope
+from v811_scope import affected_scope
 
 
 def now():
@@ -60,13 +61,14 @@ def policy_for(db,url):
     return row[0] if row else None
 
 
-def prepare(db,old_policy,new_policy,mode=None,recent_count=None):
+def prepare(db,old_policy,new_policy,mode=None,recent_count=None,affected=False):
     """Archive stale rows atomically. Completed current-version rows are never requeued.
 
     mode is unmatched/all; a version change requires an explicit mode.
     Raw searches, source snapshots, requests and DK details remain untouched.
     """
-    if recent_count is not None and mode!='all':raise ValueError('Recent rematch requires all-result mode')
+    if (recent_count is not None or affected) and mode!='all':raise ValueError('Scoped rematch requires all-result mode')
+    if affected and recent_count is not None:raise ValueError('Choose a single rematch scope')
     if old_policy and old_policy!=new_policy and mode not in ('unmatched','all'):
         raise ValueError('Policy changed: use --rematch-unmatched or --rematch-all')
     if mode not in (None,'unmatched','all'):raise ValueError('Unknown rematch mode')
@@ -82,7 +84,7 @@ def prepare(db,old_policy,new_policy,mode=None,recent_count=None):
     with db:
         if old_policy:
             db.execute('INSERT OR IGNORE INTO v88_result_policy SELECT url,? FROM v8_results',(old_policy,))
-        scope=recent_scope(db,new_policy,recent_count) if recent_count is not None else None
+        scope=affected_scope(db,new_policy) if affected else recent_scope(db,new_policy,recent_count) if recent_count is not None else None
         if old_policy and old_policy!=new_policy:
             # Discard partial decisions from older policy (not completed outcomes).
             partial=[r[0] for r in db.execute('SELECT DISTINCT url FROM v8_decisions WHERE url NOT IN (SELECT url FROM v8_results)')]

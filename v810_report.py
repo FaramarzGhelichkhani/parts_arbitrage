@@ -7,7 +7,9 @@ COLUMNS=['scope','brand','source_count','matched','match_rate_percent','unmatche
 
 def diagnostics(db,policy,brand_key):
     row=db.execute('SELECT v FROM config WHERE k=?',('v89_recent_scope:'+policy,)).fetchone()
-    recent=set(json.loads(row[0])['urls']) if row else set()
+    data=json.loads(row[0]) if row else {}
+    recent=set(data.get('urls',[]))
+    scoped_label='AFFECTED' if data.get('kind')=='affected' else 'RECENT'
     # Prefer the detail decision for each candidate; summary is used only if detail
     # has not been evaluated. These counters are source-level and overlap.
     candidates=defaultdict(list)
@@ -21,7 +23,7 @@ def diagnostics(db,policy,brand_key):
         flags={'source_count':1,'matched':state=='MATCHED','pending':state is None,'unmatched':state is not None and state!='MATCHED'}
         if flags['unmatched']:
             flags.update(identity_only=any(d.get('identity_confirmed') and not d.get('package_comparable') for d in ds),same_brand_candidate=bool(same),same_brand_and_part=bool(part),same_brand_part_fitment=bool(fit),no_recorded_conflict=bool(clean),package_comparable=any(d.get('package_comparable') or d.get('pack')=='same' for d in clean),unknown_brand_part_fitment=any(d.get('brand')=='unknown' and d.get('part_type')=='same' and d.get('vehicle')=='compatible' for d in ds),no_same_brand_candidate=not same,promising_without_detail=any(stage=='summary' and d.get('brand')=='same' and d.get('part_type')=='same' and d.get('vehicle')=='compatible' and not d.get('conflicts') for stage,d in states))
-        for scope in ('ALL','RECENT') if url in recent else ('ALL',):
+        for scope in ('ALL',scoped_label) if url in recent else ('ALL',):
             k=(scope,brand);groups[k].update({k:int(v) for k,v in flags.items()});policies[k][version or 'PENDING']+=1
     for k,c in sorted(groups.items(),key=lambda x:(x[0][0],-x[1]['source_count'],x[0][1])):
         yield [*k,c['source_count'],c['matched'],round(100*c['matched']/c['source_count'],2),*[c[col] for col in COLUMNS[5:-1]],dict(policies[k])]

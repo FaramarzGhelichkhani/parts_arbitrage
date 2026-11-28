@@ -8,6 +8,7 @@ def recent_scope(db,policy,count):
     saved=db.execute('SELECT v FROM config WHERE k=?',(key,)).fetchone()
     if saved:
         data=json.loads(saved[0])
+        if data.get('kind')=='affected':raise ValueError('Affected rematch scope already fixed for this policy')
         if data['count']!=count:raise ValueError('Recent rematch scope already fixed for this policy; use the original count')
         urls=data['urls']
     else:

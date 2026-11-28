@@ -12,6 +12,7 @@ from identity_policy import identity_basis
 from evidence_extract import pair_counts, quantity_numbers, title_manufacturer
 from v89_evidence import engine_evidence, align_engine, is_engine_code, additional_features, CONFLICT_ONLY, short_isaco_codes
 from v810_evidence import extra_features, manufacturer_fields, CONFLICT_ONLY as EXTRA_CONFLICT_ONLY, AUDIT_ONLY
+from v811_evidence import belt_features, missing_feature, strong_shared_code, reconcile_fitment
 
 
 def words(s):return norm(s).replace('آ','ا')
@@ -290,11 +291,13 @@ def distinctive(n,p,spec):
             # Existing explicit title/structured evidence takes precedence over
             # supplemental descriptions which may mention several variants.
             if k not in result:result[k]=values
+    aa.update(belt_features(n.get('title'),ns,a));bb.update(belt_features(p.get('title_fa'),spec,b))
     conflict=[k for k in aa.keys()&bb.keys() if k not in AUDIT_ONLY and (not aa[k]&bb[k] or (k in {'bearing_kind','spark_alloy'} and aa[k]!=bb[k]))]
-    missing=[k for k in aa if k not in (CONFLICT_ONLY|EXTRA_CONFLICT_ONLY|AUDIT_ONLY) and (k not in bb or not aa[k]<=bb[k])]
+    if len(aa.get('belt_teeth',set()))>1 or len(bb.get('belt_teeth',set()))>1:conflict.append('belt_teeth_ambiguous')
+    missing=[k for k in aa if missing_feature(k,aa,bb,CONFLICT_ONLY|EXTRA_CONFLICT_ONLY|AUDIT_ONLY|{'belt_width_mm'})]
     shared=[k for k in aa.keys()&bb.keys() if k not in AUDIT_ONLY and aa[k]==bb[k]]
     # Explicit target-only discriminators cannot silently resolve a code-less source.
-    target_only=[k for k in bb if k not in aa and k in {'side','version','engine','gearbox','window_drive','mount_number','degree','belt_size','bearing_kind','bearing_size','shaft','transmission','steering','lens_origin','lens_material','spark_alloy','fan_speed','pump_head','pump_regulator','length_mm','thickness_mm','slot_length','stem_length','shaft_length'}]
+    target_only=[k for k in bb if k not in aa and k in {'side','version','engine','gearbox','window_drive','mount_number','degree','belt_size','bearing_kind','bearing_size','shaft','transmission','steering','lens_origin','lens_material','spark_alloy','fan_speed','pump_head','pump_regulator','length_mm','thickness_mm','slot_length','stem_length','shaft_length','belt_teeth'}]
     # Generic comparison of shared structured technical fields, independent of family.
     # Use exact normalized value or explicit units; do not compare free-form descriptions.
     def fields(spec):
@@ -370,6 +373,10 @@ def manufacturer_title_evidence(n,p):
         names.update(['یاتاقان بوش ایران','IBBC'])
     return title_manufacturer(p.get('title_fa'),names)
 
+def explicit_mpn_tokens(title,fields):
+    # Generic model labels and dimensions are not strong identifiers.
+    return code_tokens(' '.join(str(x) for x in fields))|{x.upper().strip('./_-') for x in re.findall(r'(?:کد(?: فنی)?|شماره فنی|شماره قطعه)\s*[:：]?\s*('+CODE_TOKEN+')',str(title or '').translate(DIG))}
+
 def evaluate(db,n,p,stage='detail'):
     spec=dk_specs(p); ns=specs_dict(n.get('specifications'))
     a=typ(n.get('title')); b=typ(p.get('title_fa'))
@@ -387,6 +394,8 @@ def evaluate(db,n,p,stage='detail'):
     pack_basis='explicit' if ps!='unknown' else 'unknown'
     car,ca,cb=vehicle_status(db,n,p,spec)
     conf,missing,features,target_only,aa,bb=distinctive(n,p,spec)
+    trusted=component_same and strong_shared_code(brand,code,explicit_mpn_tokens(n.get('title'),[n.get('manufacturer_code'),*vals(ns,CODE_FIELDS)])&set(nc),explicit_mpn_tokens(p.get('title_fa'),vals(spec,CODE_FIELDS))&set(dc),shared)
+    conf,missing,effective_car,fitment_notes=reconcile_fitment(conf,missing,car,engine_evidence(n.get('title'),ns),engine_evidence(p.get('title_fa'),spec),trusted)
     # Quantity inference uses component evidence, not equality or similarity of titles.
     if stage=='detail' and ps=='unknown' and (component_same or (code=='same' and not component_conflict)) and generic_single(n.get('title'),a,av) and generic_single(p.get('title_fa'),b,bv) and av<={1} and bv<={1}:
         ps='same';pack_basis='inferred_single_component';av={1};bv={1}
@@ -401,7 +410,7 @@ def evaluate(db,n,p,stage='detail'):
     reasons=list(identity_conflicts)
     if ps=='different':reasons.append('package_count')
     # No title equality, title similarity threshold, or family admission whitelist.
-    basis=identity_basis(brand=brand,code=code,vehicle=car,component_same=component_same,
+    basis=identity_basis(brand=brand,code=code,vehicle=effective_car,component_same=component_same,
         component_conflict=component_conflict,conflicts=identity_conflicts,missing=missing,
         target_only=target_only,shared_features=features,both_codes=bool(nc and dc),
         group_risk=bool(re.search(PACK_RISK,norm(n.get('title'))) or re.search(PACK_RISK,norm(p.get('title_fa')))))
@@ -416,4 +425,4 @@ def evaluate(db,n,p,stage='detail'):
     if reasons:label='EQUIVALENT' if alternative=='OTHER_BRAND' and reasons==['brand'] else 'REJECTED'
     elif identity_confirmed and ps=='same':label='MATCHED'
     else:label='PROBABLE_MATCH' if component_same or code=='same' else 'UNKNOWN'
-    return dict(label=label,brand=brand,dk_brand=name,part_type=ts,nob_type=a,dk_type=b,code=code,nob_codes=nc,dk_codes=dc,shared_codes=shared,vehicle=car,nob_vehicles=ca,dk_vehicles=cb,pack=ps,nob_pack=sorted(av),dk_pack=sorted(bv),pack_basis=pack_basis,conflicts=reasons,unknown_qualifiers=missing,shared_qualifiers=features,target_only_qualifiers=target_only,nob_features={k:sorted(v) for k,v in aa.items()},dk_features={k:sorted(v) for k,v in bb.items()},brand_title_hint=title_brand_hint(n,p),brand_basis=brand_basis,isaco_short_code_hint=short_code_hint,match_basis=basis if label=='MATCHED' else None,alternative=alternative,stage=stage,unrelated=unrelated,nob_component_name=an,dk_component_name=bn,identity_confirmed=identity_confirmed,identity_basis=basis if identity_confirmed else None,package_comparable=ps=='same')
+    return dict(label=label,brand=brand,dk_brand=name,part_type=ts,nob_type=a,dk_type=b,code=code,nob_codes=nc,dk_codes=dc,shared_codes=shared,vehicle=car,effective_vehicle=effective_car,fitment_notes=fitment_notes,nob_vehicles=ca,dk_vehicles=cb,pack=ps,nob_pack=sorted(av),dk_pack=sorted(bv),pack_basis=pack_basis,conflicts=reasons,unknown_qualifiers=missing,shared_qualifiers=features,target_only_qualifiers=target_only,nob_features={k:sorted(v) for k,v in aa.items()},dk_features={k:sorted(v) for k,v in bb.items()},brand_title_hint=title_brand_hint(n,p),brand_basis=brand_basis,isaco_short_code_hint=short_code_hint,match_basis=basis if label=='MATCHED' else None,alternative=alternative,stage=stage,unrelated=unrelated,nob_component_name=an,dk_component_name=bn,identity_confirmed=identity_confirmed,identity_basis=basis if identity_confirmed else None,package_comparable=ps=='same')
