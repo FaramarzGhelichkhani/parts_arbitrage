@@ -13,8 +13,9 @@ import catalog_state as cs
 from v89_scope import recent_changes
 from v810_report import diagnostics as brand_diagnostics, COLUMNS as BRAND_DIAGNOSTIC_COLS
 from brand_filter import canonical_brand
+from v812_resume import prepare_resume, repair_candidates
 
-POLICY='v8.11-belt-and-fitment-affected-rematch-top5'
+POLICY='v8.12-explicit-technical-resume-top5'
 SCOPE='First five organic results only; not evidence of absence across the marketplace.'
 
 def setup(db):
@@ -265,8 +266,10 @@ def export(db,path):
     tmp.replace(path);print('EXPORT '+str(path),flush=True)
 
 def main():
-    p=argparse.ArgumentParser(description='V8 title-only deterministic matching; no AI calls');p.add_argument('--nob-db',default='nob_available.sqlite');p.add_argument('--db',default='dk_catalog.sqlite');p.add_argument('--cache',default='dk_http_cache.sqlite');p.add_argument('--output',default='dk_catalog.xlsx');p.add_argument('--exclude-db',action='append',default=[],help='Exclude all source URLs in an earlier pilot database; repeatable');p.add_argument('--replay-db',action='append',default=[],help='Re-evaluate saved title hits offline; repeat for each prior pilot');p.add_argument('--fill-missing-details',action='store_true',help='During replay, fetch promising missing details; never repeat searches');p.add_argument('--add-new',type=int,default=0,help='Append this many unseen source URLs to replay; old URLs remain offline');p.add_argument('--limit',type=int,default=20);p.add_argument('--extend-to',type=int,default=None,help='Extend an existing same-policy database to this total source count; never redo completed products');p.add_argument('--delay',type=float,default=1);p.add_argument('--export-every',type=int,default=0,help='Export periodically; 0 exports only on exit (SQLite commits each product)');p.add_argument('--status',action='store_true');p.add_argument('--export-only',action='store_true');p.add_argument('--seed-only',action='store_true');p.add_argument('--adopt-db',help='Safely copy a previous V8 database once into the permanent catalog');m=p.add_mutually_exclusive_group();m.add_argument('--rematch-unmatched',action='store_true',help='Re-evaluate only non-matched results from older policies; resume safely');m.add_argument('--rematch-all',action='store_true',help='Re-evaluate all older-policy results including matched ones');m.add_argument('--rematch-last',type=int,help='Re-evaluate the last N imported sources, including matched ones, from stored data');m.add_argument('--rematch-affected',action='store_true',help='Re-evaluate only older-policy sources touched by evidence corrections, including affected matched rows; can extend catalog');a=p.parse_args()
-    mode='all' if a.rematch_all or a.rematch_last is not None or a.rematch_affected else 'unmatched' if a.rematch_unmatched else None
+    p=argparse.ArgumentParser(description='V8 title-only deterministic matching; no AI calls');p.add_argument('--nob-db',default='nob_available.sqlite');p.add_argument('--db',default='dk_catalog.sqlite');p.add_argument('--cache',default='dk_http_cache.sqlite');p.add_argument('--output',default='dk_catalog.xlsx');p.add_argument('--exclude-db',action='append',default=[],help='Exclude all source URLs in an earlier pilot database; repeatable');p.add_argument('--replay-db',action='append',default=[],help='Re-evaluate saved title hits offline; repeat for each prior pilot');p.add_argument('--fill-missing-details',action='store_true',help='During replay, fetch promising missing details; never repeat searches');p.add_argument('--add-new',type=int,default=0,help='Append this many unseen source URLs to replay; old URLs remain offline');p.add_argument('--limit',type=int,default=20);p.add_argument('--extend-to',type=int,default=None,help='Extend an existing same-policy database to this total source count; never redo completed products');p.add_argument('--delay',type=float,default=1);p.add_argument('--export-every',type=int,default=0,help='Export periodically; 0 exports only on exit (SQLite commits each product)');p.add_argument('--status',action='store_true');p.add_argument('--export-only',action='store_true');p.add_argument('--seed-only',action='store_true');p.add_argument('--adopt-db',help='Safely copy a previous V8 database once into the permanent catalog');m=p.add_mutually_exclusive_group();m.add_argument('--rematch-unmatched',action='store_true',help='Re-evaluate only non-matched results from older policies; resume safely');m.add_argument('--rematch-all',action='store_true',help='Re-evaluate all older-policy results including matched ones');m.add_argument('--rematch-last',type=int,help='Re-evaluate the last N imported sources, including matched ones, from stored data');m.add_argument('--rematch-affected',action='store_true',help='Re-evaluate only older-policy sources touched by evidence corrections, including affected matched rows; can extend catalog');m.add_argument('--resume-pending',action='store_true',help='Upgrade and finish only existing unfinished sources from saved searches');p.add_argument('--repair-known',action='store_true',help='With --resume-pending, additionally repair completed older matches blocked by V8.12 evidence');a=p.parse_args()
+    mode='all' if a.rematch_all or a.rematch_last is not None or a.rematch_affected or a.resume_pending else 'unmatched' if a.rematch_unmatched else None
+    if a.repair_known and not a.resume_pending:p.error('--repair-known requires --resume-pending')
+    if a.resume_pending and (a.extend_to is not None or a.adopt_db or a.seed_only):p.error('--resume-pending never imports or extends sources')
     if a.rematch_affected and (a.adopt_db or a.seed_only):p.error('--rematch-affected requires an existing catalog, without adoption/seed-only')
     if a.rematch_last is not None and (a.rematch_last<=0 or a.extend_to is not None or a.adopt_db or a.seed_only):p.error('--rematch-last requires a positive count and an existing catalog, without adoption/extension/seed-only')
     if a.add_new<0 or (a.add_new and not a.replay_db and not (a.status or a.export_only)) or a.limit<0 or a.delay<1 or a.export_every<0:p.error('Invalid limit/delay/export interval (delay >= 1 second)')
@@ -298,8 +301,13 @@ def main():
         if mode and not prior:raise ValueError('Rematch requires a V8 catalog')
         if prior and prior[0]!=POLICY and not adopted:
             print('BACKUP '+str(cs.backup_database(db,a.db)),flush=True)
-        queued=cs.prepare(db,prior[0] if prior else None,POLICY,mode,recent_count=a.rematch_last,affected=a.rematch_affected)
-        if mode:print(f'REMATCH queued_new={queued} mode={mode}; saved searches and details preserved',flush=True)
+        if a.resume_pending:
+            repair=repair_candidates(db,POLICY,evaluate) if a.repair_known else []
+            pending,corrected=prepare_resume(db,prior[0] if prior else None,POLICY,repair)
+            print(f'RESUME pending={pending} repair_known={corrected} total={pending+corrected}; no new sources or title searches',flush=True)
+        else:
+            queued=cs.prepare(db,prior[0] if prior else None,POLICY,mode,recent_count=a.rematch_last,affected=a.rematch_affected)
+            if mode:print(f'REMATCH queued_new={queued} mode={mode}; saved searches and details preserved',flush=True)
         if a.extend_to is not None:
             if not prior:raise ValueError('--extend-to requires a same-policy V8 database')
             existing=db.execute('SELECT count(*) FROM source').fetchone()[0]
@@ -324,12 +332,12 @@ def main():
         else:seed(db,a.nob_db,a.limit,a.exclude_db)
         ready=True
         if a.seed_only:export(db,a.output);return 0
-        audit=Audit(db);client=None if (a.rematch_last is not None or (a.rematch_affected and a.extend_to is None) or (a.replay_db and not a.add_new)) and not a.fill_missing_details else Client(a.cache,a.delay,24*365,audit=audit.event);done=0
+        audit=Audit(db);client=None if (a.resume_pending or a.rematch_last is not None or (a.rematch_affected and a.extend_to is None) or (a.replay_db and not a.add_new)) and not a.fill_missing_details else Client(a.cache,a.delay,24*365,audit=audit.event);done=0
         def after():
             nonlocal done
             done+=1
             if a.export_every and done%a.export_every==0:export(db,a.output)
-        run(db,client,audit,after,offline=bool(a.replay_db and not a.add_new) or a.rematch_last is not None,fill_missing_details=a.fill_missing_details,only_rematch=a.rematch_last is not None)
+        run(db,client,audit,after,offline=bool(a.replay_db and not a.add_new) or a.rematch_last is not None or a.resume_pending,fill_missing_details=a.fill_missing_details,only_rematch=a.rematch_last is not None or a.resume_pending)
     except (Exception,KeyboardInterrupt) as e:
         rc=1;msg=str(e) or type(e).__name__;print('STOP: committed progress saved: '+msg,file=sys.stderr,flush=True)
         with db:db.execute('INSERT INTO errors VALUES(?,?,?,?)',(stamp(),'v8','run',msg))

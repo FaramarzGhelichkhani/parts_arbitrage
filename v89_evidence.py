@@ -14,7 +14,7 @@ def values(spec,fields):
 
 
 ENGINE_FIELDS={'نوع موتور','موتور','مدل موتور','کد موتور','مدل خودرو','توضیحات مدل خودرو','مناسب برای خودرو','مناسب برای','سازگاری'}
-ENGINE_RE=re.compile(r'(?<!\w)(tu\s*[35](?:\s*(?:plus|پلاس|p|a))?|xu\s*7(?:\s*(?:plus|پلاس|p))?|ef\s*7|m\s*15|xum)(?!\w)')
+ENGINE_RE=re.compile(r'(?<!\w)(tu\s*[35](?:\s*(?:plus|پلاس|p|a))?|xu\s*7(?:\s*(?:plus|پلاس|p))?|ef\s*7(?:\s*(?:tc|p))?|m\s*15(?:\s*(?:tc|t))?|xum)(?!\w)')
 
 
 def engine_codes(text):
@@ -28,7 +28,7 @@ def engine_codes(text):
 
 def is_engine_code(code):
     t=clean(code).replace(' ','')
-    return bool(re.fullmatch(r'tu[35](?:p|a|plus)?|xu7(?:p|plus)?|ef7|m15|xum',t))
+    return bool(re.fullmatch(r'tu[35](?:p|a|plus)?|xu7(?:p|plus)?|ef7(?:tc|p)?|m15(?:tc|t)?|xum',t))
 
 
 def engine_evidence(title,spec):

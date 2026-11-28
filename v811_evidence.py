@@ -36,7 +36,7 @@ def missing_feature(field,source,target,conflict_only):
     if field in conflict_only:return False
     if field not in target:return True
     # Fitment is a list of compatible engines, not a set of required labels.
-    if field=='engine':return not bool(source[field]&target[field])
+    if field in {'engine','fuel_type'}:return not bool(source[field]&target[field])
     return not source[field]<=target[field]
 
 

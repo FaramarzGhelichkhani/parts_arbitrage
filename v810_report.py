@@ -9,7 +9,7 @@ def diagnostics(db,policy,brand_key):
     row=db.execute('SELECT v FROM config WHERE k=?',('v89_recent_scope:'+policy,)).fetchone()
     data=json.loads(row[0]) if row else {}
     recent=set(data.get('urls',[]))
-    scoped_label='AFFECTED' if data.get('kind')=='affected' else 'RECENT'
+    scoped_label={'affected':'AFFECTED','pending':'PENDING_UPGRADE'}.get(data.get('kind'),'RECENT')
     # Prefer the detail decision for each candidate; summary is used only if detail
     # has not been evaluated. These counters are source-level and overlap.
     candidates=defaultdict(list)

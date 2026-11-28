@@ -13,6 +13,7 @@ from evidence_extract import pair_counts, quantity_numbers, title_manufacturer
 from v89_evidence import engine_evidence, align_engine, is_engine_code, additional_features, CONFLICT_ONLY, short_isaco_codes
 from v810_evidence import extra_features, manufacturer_fields, CONFLICT_ONLY as EXTRA_CONFLICT_ONLY, AUDIT_ONLY
 from v811_evidence import belt_features, missing_feature, strong_shared_code, reconcile_fitment
+from v812_evidence import features as v812_features, ambiguous as v812_ambiguous, NEW_FIELDS
 
 
 def words(s):return norm(s).replace('آ','ا')
@@ -292,12 +293,14 @@ def distinctive(n,p,spec):
             # supplemental descriptions which may mention several variants.
             if k not in result:result[k]=values
     aa.update(belt_features(n.get('title'),ns,a));bb.update(belt_features(p.get('title_fa'),spec,b))
+    aa.update(v812_features(n.get('title'),ns,a));bb.update(v812_features(p.get('title_fa'),spec,b))
     conflict=[k for k in aa.keys()&bb.keys() if k not in AUDIT_ONLY and (not aa[k]&bb[k] or (k in {'bearing_kind','spark_alloy'} and aa[k]!=bb[k]))]
     if len(aa.get('belt_teeth',set()))>1 or len(bb.get('belt_teeth',set()))>1:conflict.append('belt_teeth_ambiguous')
+    conflict.extend(v812_ambiguous(aa,bb))
     missing=[k for k in aa if missing_feature(k,aa,bb,CONFLICT_ONLY|EXTRA_CONFLICT_ONLY|AUDIT_ONLY|{'belt_width_mm'})]
     shared=[k for k in aa.keys()&bb.keys() if k not in AUDIT_ONLY and aa[k]==bb[k]]
     # Explicit target-only discriminators cannot silently resolve a code-less source.
-    target_only=[k for k in bb if k not in aa and k in {'side','version','engine','gearbox','window_drive','mount_number','degree','belt_size','bearing_kind','bearing_size','shaft','transmission','steering','lens_origin','lens_material','spark_alloy','fan_speed','pump_head','pump_regulator','length_mm','thickness_mm','slot_length','stem_length','shaft_length','belt_teeth'}]
+    target_only=[k for k in bb if k not in aa and k in {'side','version','engine','gearbox','window_drive','mount_number','degree','belt_size','bearing_kind','bearing_size','shaft','transmission','steering','lens_origin','lens_material','spark_alloy','fan_speed','pump_head','pump_regulator','length_mm','thickness_mm','slot_length','stem_length','shaft_length','belt_teeth'}|NEW_FIELDS]
     # Generic comparison of shared structured technical fields, independent of family.
     # Use exact normalized value or explicit units; do not compare free-form descriptions.
     def fields(spec):
@@ -414,6 +417,8 @@ def evaluate(db,n,p,stage='detail'):
         component_conflict=component_conflict,conflicts=identity_conflicts,missing=missing,
         target_only=target_only,shared_features=features,both_codes=bool(nc and dc),
         group_risk=bool(re.search(PACK_RISK,norm(n.get('title'))) or re.search(PACK_RISK,norm(p.get('title_fa')))))
+    # A weak shared title/model code must not override absent new discriminators.
+    if not trusted and (NEW_FIELDS & (set(missing)|set(target_only))):basis=None
     identity_confirmed=bool(stage=='detail' and basis)
     # Retain exact-sale-unit semantics of MATCHED and the old alternative sheets.
     # An identified part with a different/unknown package is separately auditable.
