@@ -18,7 +18,7 @@ def features(title,spec,part):
         if bases:out['bulb_base']=bases
     if part in FUEL_PARTS:
         fuel=set()
-        for x in texts({'نوع سوخت','سوخت','نوع سوخت خودرو','سیستم سوخت رسانی','نوع موتور','توضیحات مدل خودرو','مناسب برای خودرو'}):
+        for x in texts({'نوع سوخت','سوخت','نوع سوخت خودرو','سیستم سوخت رسانی','نوع موتور','توضیحات مدل خودرو','مناسب برای خودرو','نوع سرسیلندر','ویژگی های سرسیلندر'}):
             if re.search(r'(?<!\w)(?:دوگانه\s*سوز|دوگانه|گاز\s*سوز|cng)(?!\w)',x):fuel.add('dual_or_cng')
             if re.search(r'(?<!\w)(?:بنزینی|بنزین\s*سوز|petrol|gasoline)(?!\w)',x):fuel.add('petrol')
             if re.search(r'(?<!\w)(?:دیزلی|گازوئیلی|diesel)(?!\w)',x):fuel.add('diesel')

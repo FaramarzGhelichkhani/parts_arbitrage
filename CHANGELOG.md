@@ -122,3 +122,9 @@
 - Extract explicit bulb base, fuel compatibility, A/B idler/tensioner type, and brake nominal inch size or labeled diameter. Reject actual conflicts and ambiguous exclusive dimensions. Keep absent discriminators unresolved unless a verified full manufacturer number supports identity; no fuzzy matching or pack inference change.
 - Recognize EF7P/EF7TC and M15T/M15TC as distinct engines rather than manufacturer numbers. Fuel fitment lists use intersection.
 - `--resume-pending` upgrades only unfinished rows, resets stale partial decisions atomically, preserves existing completed rows/raw searches/details, freezes audit scope and refuses any missing title searches. No new imports or title searches. Optional `--fill-missing-details` fetches promising cached-search candidates only. `--repair-known` additionally queues older completed matches whose saved selected detail now fails new technical evidence. Resume same command safely.
+
+## 8.13
+
+- Recognize engine identifiers adjacent to Persian text (e.g. سمندEF7, موتورXU7) without matching substrings of Latin manufacturer codes. Read explicit affirmative engine fitment from structured supplemental descriptions only when primary engine evidence is absent; do not use negative statements or widen explicit fitment lists.
+- Extract brake-pad/shoe quantities from named pad-count fields, including pair wording. Unknown source count stays unknown; no change to package inference or purchase price basis. Recognize تک لوله as one pump outlet and read explicitly labeled cylinder-head fuel properties.
+- Existing V8.12 technical conflict guards remain active. `--rematch-last 1000` re-evaluates only the last import cohort offline and preserves earlier results, stored title searches, and detail snapshots. No new searches; no new detail calls unless explicitly requested.

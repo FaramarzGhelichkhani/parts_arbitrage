@@ -139,7 +139,9 @@ def count_values(t,spec,explicit=None):
     if explicit and str(explicit).isdigit():counts.add(int(explicit))
     q=pack(t)
     if q:counts.add(int(q))
-    for v in vals(spec,{'تعداد در بسته بندی','تعداد در بسته','تعداد قطعات','تعداد'}):
+    quantity_fields={'تعداد در بسته بندی','تعداد در بسته','تعداد قطعات','تعداد'}
+    if typ(t) in {'brake_pad','brake_shoe'}:quantity_fields.update({'تعداد لنت','تعداد لنت در بسته','تعداد لنت در بسته بندی'})
+    for v in vals(spec,quantity_fields):
         if re.fullmatch(r'\d+(?:\s*(?:عدد|عددی|قطعه))?',norm(v)):counts.add(int(re.match(r'\d+',norm(v))[0]))
         elif pack(v):counts.add(int(pack(v)))
         counts.update(pair_counts(v))

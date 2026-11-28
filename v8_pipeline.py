@@ -15,7 +15,7 @@ from v810_report import diagnostics as brand_diagnostics, COLUMNS as BRAND_DIAGN
 from brand_filter import canonical_brand
 from v812_resume import prepare_resume, repair_candidates
 
-POLICY='v8.12-explicit-technical-resume-top5'
+POLICY='v8.13-engine-and-pad-evidence-top5'
 SCOPE='First five organic results only; not evidence of absence across the marketplace.'
 
 def setup(db):

@@ -2,7 +2,7 @@
 import re
 from v89_evidence import clean, values
 
-NUMBERS={'یک':'1','دو':'2','سه':'3','چهار':'4','پنج':'5','شش':'6'}
+NUMBERS={'تک':'1','یک':'1','دو':'2','سه':'3','چهار':'4','پنج':'5','شش':'6'}
 EXTRA_FIELDS={'سایر توضیحات','توضیحات تکمیلی','توضیحات مدل خودرو'}
 BRAND_FIELDS={'برند قطعه','برند سازنده','نام سازنده','برند','manufacturer','brand'}
 GENERIC={'متفرقه','بدون برند','ناشناس','other','generic','miscellaneous'}
@@ -22,7 +22,7 @@ def extra_features(title,spec,part):
     if part in {'fuel_pump','fuel_pump_head'}:
         capture('pump_head',r'(?<!\w)(?:هد|سر)\s*(بزرگ|کوچک)(?!\w)',texts,lambda v:'سر '+v)
         capture('pump_regulator',r'(?<!\w)(با|بدون)\s+رگلاتور(?!\w)',texts,lambda v:v+' رگلاتور')
-        capture('pump_outlets',r'(?<!\w)([1-6]|یک|دو|سه|چهار|پنج|شش)\s*(?:خروجی|لول|لوله)(?!\w)',texts,lambda v:NUMBERS.get(v,v))
+        capture('pump_outlets',r'(?<!\w)([1-6]|تک|یک|دو|سه|چهار|پنج|شش)\s*(?:خروجی|لول|لوله)(?!\w)',texts,lambda v:NUMBERS.get(v,v))
         capture('degree',r'(?<!\w)(0|7|45|90|صفر|هفت)\s*درجه(?!\w)',texts,lambda v: {'صفر':'0','هفت':'7'}.get(v,v)+' درجه')
         for v in values(spec,{'تعداد خروجی','تعداد لوله'}):
             m=re.fullmatch(r'([1-6])(?:\s*(?:عدد|خروجی|لوله))?',clean(v))

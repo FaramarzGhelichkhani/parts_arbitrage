@@ -14,16 +14,7 @@ def values(spec,fields):
 
 
 ENGINE_FIELDS={'نوع موتور','موتور','مدل موتور','کد موتور','مدل خودرو','توضیحات مدل خودرو','مناسب برای خودرو','مناسب برای','سازگاری'}
-ENGINE_RE=re.compile(r'(?<!\w)(tu\s*[35](?:\s*(?:plus|پلاس|p|a))?|xu\s*7(?:\s*(?:plus|پلاس|p))?|ef\s*7(?:\s*(?:tc|p))?|m\s*15(?:\s*(?:tc|t))?|xum)(?!\w)')
-
-
-def engine_codes(text):
-    out=set()
-    for m in ENGINE_RE.finditer(clean(text)):
-        code=m[1].replace(' ','').replace('پلاس','p').replace('plus','p')
-        if code=='tu3a':code='tu3' # same engine family for trim inference
-        out.add(code)
-    return out
+from v813_evidence import ENGINE_RE, engine_codes, supplemental_engines
 
 
 def is_engine_code(code):
@@ -33,7 +24,7 @@ def is_engine_code(code):
 
 def engine_evidence(title,spec):
     text=' '.join([str(title or ''),*values(spec,ENGINE_FIELDS)])
-    explicit=engine_codes(text)
+    explicit=supplemental_engines(engine_codes(text),spec)
     inferred=set()
     # Only infer for explicitly named Peugeot 206 trim, never for a generic 206.
     for m in re.finditer(r'(?<!\w)206\s+(?:تیپ|type)\s*([1-6])(?!\w)',clean(text)):
