@@ -104,3 +104,9 @@
 - Read structured wiper position, thermostat temperature, radiator-cap material, and coil channel/connector color. New temperature/material/channel/color fields reject explicit contradictions rather than missing evidence. Do not add repair-versus-standard acceptance rules.
 - Record ISACO ten-digit code ending in 99 versus its eight-digit prefix as an audit hint only; no unverified code equivalence. Retain the package/price-basis separation.
 - Add `Rematch_changes` sheet for the frozen cohort (old/new state and DKP, new/lost/changed matches) and ISACO hint column in `Candidates`. No new title search, AI, or similarity gate.
+
+## 8.10
+
+- Complete V8.9 before the next pilot. Verified exact manufacturer aliases: IREMCO/EMCO/Ettehad Motor, IBBC/Boush Iran, PSN/Paya Sanat Nahad. Generic brand may use explicit structured manufacturer evidence; contradictory known manufacturer is never overridden. No cross-brand relaxation.
+- Targeted parsing of saved technical descriptions for pump head/regulator/outlets, starter solenoid screws, electrical system and fan stage count. New discriminators reject only explicit contradictions; maximum RPM is audit-only and never a stage count. Repair/standard policy unchanged.
+- `Brand_diagnostics` reports distinct source-level evidence groups for all products and the frozen recent cohort; counts overlap and result policy is shown. Identity-only remains separate from comparable sale quantities. Keep recent rematch command and offline default; no new searches or AI.

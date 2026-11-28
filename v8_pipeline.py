@@ -11,8 +11,10 @@ from product_matcher import evaluate,dk_specs
 from part_taxonomy import classify
 import catalog_state as cs
 from v89_scope import recent_changes
+from v810_report import diagnostics as brand_diagnostics, COLUMNS as BRAND_DIAGNOSTIC_COLS
+from brand_filter import canonical_brand
 
-POLICY='v8.9-technical-evidence-recent-rematch-top5'
+POLICY='v8.10-brand-and-structured-evidence-top5'
 SCOPE='First five organic results only; not evidence of absence across the marketplace.'
 
 def setup(db):
@@ -214,6 +216,7 @@ def export(db,path):
                 yield [url,n.get('sku'),n.get('title'),n.get('brand'),n.get('vehicle_model') or n.get('compatibility'),n.get('listed_price_toman'),n.get('price_basis'),state or 'PENDING',pid,'https://www.digikala.com/product/dkp-'+pid+'/' if pid else None,reason,ct,dt,p.get('title_fa'),at,*(price_row(p) if p else [None]*9),SCOPE,any(k.startswith('OTHER_BRAND') for k in alts),'RELATED_VERSION' in alts,len(alts),'replay' if db.execute('SELECT 1 FROM v82_replay_sources WHERE url=?',(url,)).fetchone() else 'new',(saved(db,url,pid,'detail') or {}).get('match_basis') if pid else None,'EXACT_PRODUCT_FOUND' if state=='MATCHED' else 'NO_RELEVANT_PRODUCT' if state=='NO_SIMILAR_FOUND' else 'ALTERNATIVES_FOUND' if alts else 'UNCERTAIN',*classify(n.get('title')),cs.policy_for(db,url)]
         sheet('Products',cols,products());sheet('Matches',cols,products({'MATCHED'}));sheet('Review',cols,products({'REVIEW','NOT_FOUND'}));sheet('No_similar_found',cols,products({'NO_SIMILAR_FOUND'}));sheet('No_exact_match',cols,products({'REVIEW','NOT_FOUND','NO_SIMILAR_FOUND','ALTERNATIVES_ONLY'}))
         sheet('Alternatives_only',cols,products(with_alternatives=True))
+        sheet('Brand_diagnostics',BRAND_DIAGNOSTIC_COLS,brand_diagnostics(db,POLICY,canonical_brand))
         if db.execute('SELECT 1 FROM config WHERE k=?',('v89_recent_scope:'+POLICY,)).fetchone():
             sheet('Rematch_changes',['nob_url','sku','nob_title','old_policy','old_status','old_dkp','new_status','new_dkp','change','new_reason'],recent_changes(db,POLICY))
         def identity_only():

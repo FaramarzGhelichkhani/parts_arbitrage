@@ -3,7 +3,7 @@ No price, popularity or AI inputs. Labels are hypotheses, not certified identiti
 """
 import json,re
 from dk_api import norm,compact,pack,nested
-from brand_filter import key,keys,resolve_ids,ALIASES
+from brand_filter import key,keys,resolve_ids,ALIASES,brand_names,same_manufacturer
 from nob_source import specs_dict
 import vehicle_filter as vf
 
@@ -11,6 +11,7 @@ from part_taxonomy import TYPES, TYPE_PATTERNS, typ, classify
 from identity_policy import identity_basis
 from evidence_extract import pair_counts, quantity_numbers, title_manufacturer
 from v89_evidence import engine_evidence, align_engine, is_engine_code, additional_features, CONFLICT_ONLY, short_isaco_codes
+from v810_evidence import extra_features, manufacturer_fields, CONFLICT_ONLY as EXTRA_CONFLICT_ONLY, AUDIT_ONLY
 
 
 def words(s):return norm(s).replace('آ','ا')
@@ -45,6 +46,10 @@ def brand_status(db,n,p):
     generic={key(x) for x in ('متفرقه','بدون برند','miscellaneous','other','generic','ناشناس')}
     if not source or n.get('brand_conflict'):return 'unknown',name
     if not name or key(name) in generic:
+        explicit=manufacturer_fields(dk_specs(p))
+        if explicit:
+            # A conflicting explicit manufacturer cannot be overridden by a title hint.
+            return ('same',name) if all(same_manufacturer(source,x) for x in explicit) else ('unknown',name)
         return ('same',name) if manufacturer_title_evidence(n,p) else ('unknown',name)
     # Explicit bilingual names may be supplied by either catalog.
     source_keys={key(source)}
@@ -281,9 +286,13 @@ def distinctive(n,p,spec):
     for result,title,fields,part in ((aa,n.get('title'),ns,a),(bb,p.get('title_fa'),spec,b)):
         for k,values in additional_features(title,fields,part).items():
             result.setdefault(k,set()).update(values)
-    conflict=[k for k in aa.keys()&bb.keys() if not aa[k]&bb[k] or (k in {'bearing_kind','spark_alloy'} and aa[k]!=bb[k])]
-    missing=[k for k in aa if k not in CONFLICT_ONLY and (k not in bb or not aa[k]<=bb[k])]
-    shared=[k for k in aa.keys()&bb.keys() if aa[k]==bb[k]]
+        for k,values in extra_features(title,fields,part).items():
+            # Existing explicit title/structured evidence takes precedence over
+            # supplemental descriptions which may mention several variants.
+            if k not in result:result[k]=values
+    conflict=[k for k in aa.keys()&bb.keys() if k not in AUDIT_ONLY and (not aa[k]&bb[k] or (k in {'bearing_kind','spark_alloy'} and aa[k]!=bb[k]))]
+    missing=[k for k in aa if k not in (CONFLICT_ONLY|EXTRA_CONFLICT_ONLY|AUDIT_ONLY) and (k not in bb or not aa[k]<=bb[k])]
+    shared=[k for k in aa.keys()&bb.keys() if k not in AUDIT_ONLY and aa[k]==bb[k]]
     # Explicit target-only discriminators cannot silently resolve a code-less source.
     target_only=[k for k in bb if k not in aa and k in {'side','version','engine','gearbox','window_drive','mount_number','degree','belt_size','bearing_kind','bearing_size','shaft','transmission','steering','lens_origin','lens_material','spark_alloy','fan_speed','pump_head','pump_regulator','length_mm','thickness_mm','slot_length','stem_length','shaft_length'}]
     # Generic comparison of shared structured technical fields, independent of family.
@@ -351,7 +360,7 @@ def manufacturer_title_evidence(n,p):
     source=str(n.get('filter_brand',n.get('brand')) or '')
     if not source or n.get('brand_conflict') or key(source) in {key(x) for x in ('کابل خودرو','متفرقه','بدون برند','generic','other','miscellaneous')}:return False
     bare=re.sub(r'\s*\([A-Za-z0-9 -]+\)\s*$', '', source)
-    names={source,bare}
+    names=brand_names(source)|brand_names(bare)
     m=re.fullmatch(r'.+?\s*\(([A-Za-z][A-Za-z0-9 -]+)\)\s*',source)
     if m:names.add(m[1])
     for canon,aa in ALIASES.items():
@@ -372,7 +381,7 @@ def evaluate(db,n,p,stage='detail'):
     ts='same' if component_same else 'different' if component_conflict else 'unknown'
     brand,name=brand_status(db,n,p);code,nc,dc,shared=codes(n,p,spec,brand)
     short_code_hint=short_isaco_codes(n.get('filter_brand',n.get('brand')),brand,nc,dc)
-    brand_basis='title_manufacturer' if brand=='same' and (not name or key(name) in {key(x) for x in ('متفرقه','بدون برند','miscellaneous','other','generic','ناشناس')}) else 'structured_brand' if brand=='same' else brand
+    brand_basis=('spec_manufacturer' if manufacturer_fields(spec) else 'title_manufacturer') if brand=='same' and (not name or key(name) in {key(x) for x in ('متفرقه','بدون برند','miscellaneous','other','generic','ناشناس')}) else 'structured_brand' if brand=='same' else brand
     av,bv=count_values(n.get('title'),ns,n.get('title_piece_count')),count_values(p.get('title_fa'),spec)
     ps='same' if len(av)==len(bv)==1 and av==bv else 'different' if len(av)==len(bv)==1 else 'unknown'
     pack_basis='explicit' if ps!='unknown' else 'unknown'

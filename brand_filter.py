@@ -6,7 +6,9 @@ from dk_api import compact
 
 # Explicit spelling aliases, not interchangeable manufacturers/distributors.
 ALIASES = {
-    'iremco': ['آی آر امکو', 'ای ار امکو', 'آی ار امکو', 'ای آر امکو'],
+    'iremco': ['آی آر امکو','ای ار امکو','آی ار امکو','ای آر امکو','امکو','EMCO','اتحاد موتور','آی آر امکو IREMCO','ای ار امکو IREMCO','امکو IREMCO'],
+    'ibbc': ['آی بی بی سی','ای بی بی سی','یاتاقان بوش ایران','بوش ایران','یاتاقان بوش ایران (IBBC)','آی بی بی سی (IBBC)','یاتاقان بوش ایران IBBC'],
+    'psn': ['پایا صنعت نهاد','پایا صنعت نهاد (PSN)','پایا صنعت نهاد PSN','پی اس ان'],
     'ngk': ['ان جی کی', 'ان جی کا'],
     'isaco': ['ایساکو'],
     'eyquem': ['اکیوم', 'ایکیوم'],
@@ -18,12 +20,31 @@ def key(s):
     k=compact(s).replace('آ','ا')
     return k
 
+def brand_names(name):
+    """Expand only an explicitly registered manufacturer name; never fuzzy prefixes."""
+    raw=str(name or '').strip()
+    if not raw:return set()
+    k=key(raw)
+    for canon,aa in ALIASES.items():
+        group={canon,*aa}
+        if k in {key(x) for x in group}:return group|{raw}
+    return {raw}
+
+def same_manufacturer(a,b):
+    return bool({key(x) for x in brand_names(a)} & {key(x) for x in brand_names(b)})
+
+def canonical_brand(name):
+    k=key(name)
+    for canon,aa in ALIASES.items():
+        if k in {key(x) for x in [canon,*aa]}:return canon.upper()
+    return str(name or '').strip()
+
 def keys(b):
     fields=[b.get('title_fa'),b.get('title_en'),b.get('code')]
     fa,en=fields[:2]
     if fa and en: fields.extend([fa+' '+en,en+' '+fa])
     for canon, aliases in ALIASES.items():
-        if key(canon) in {key(x) for x in fields if x}:
+        if {key(x) for x in [canon,*aliases]} & {key(x) for x in fields if x}:
             fields.extend(aliases)
             if en: fields.extend(a+' '+en for a in aliases)
     return {key(x) for x in fields if x}
